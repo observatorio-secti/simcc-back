@@ -1,6 +1,10 @@
 from typing import override
 
-from simcc.v1.queries.base import BaseQuery
+from simcc.v1.queries.base import (
+    CURRENT_YEAR_SQL,
+    LAST_10_YEARS_START_SQL,
+    BaseQuery,
+)
 
 
 class FatAreaSpecialtyQuery(BaseQuery):
@@ -158,9 +162,13 @@ class DimGraduateProgramAcronymQuery(BaseQuery):
 class GraduateProgramResearcherYearUnnestQuery(BaseQuery):
     @override
     def build_sql(self) -> str:
-        return """
-        SELECT graduate_program_id::TEXT, researcher_id::TEXT, year::TEXT
-        FROM graduate_program_researcher;
+        return f"""
+        SELECT gpr.graduate_program_id::TEXT, gpr.researcher_id::TEXT,
+            y.year::TEXT AS year
+        FROM graduate_program_researcher gpr
+        CROSS JOIN generate_series(
+            {LAST_10_YEARS_START_SQL}, {CURRENT_YEAR_SQL}
+        ) AS y(year);
         """
 
 
@@ -512,16 +520,13 @@ class ProductionYearQuery(BaseQuery):
 class ProductionCoauthorsCsvDbQuery(BaseQuery):
     @override
     def build_sql(self) -> str:
-        return """
+        return f"""
         WITH gp_cte AS (
-            SELECT
+            SELECT DISTINCT
                 researcher_id,
                 graduate_program_id,
-                MAX(year) AS year
+                {CURRENT_YEAR_SQL} AS year
             FROM graduate_program_researcher
-            GROUP BY
-                researcher_id,
-                graduate_program_id
         ),
 
         base AS (
@@ -614,7 +619,7 @@ class ResearcherProductionNovoCsvDbQuery(BaseQuery):
 class ArticleDistinctNovoCsvDbQuery(BaseQuery):
     @override
     def build_sql(self) -> str:
-        return """
+        return f"""
         SELECT DISTINCT
             title::TEXT, bar.qualis::TEXT, bar.jcr::TEXT, b.year::TEXT as year,
             gp.graduate_program_id::TEXT as graduate_program_id, b.year::TEXT as year_pos,
@@ -628,7 +633,7 @@ class ArticleDistinctNovoCsvDbQuery(BaseQuery):
         WHERE gpr.graduate_program_id = gp.graduate_program_id
             AND gpr.researcher_id = r.id
             AND r.id = b.researcher_id
-            AND b.year::INT = gpr.year
+            AND b.year::INT BETWEEN {LAST_10_YEARS_START_SQL} AND {CURRENT_YEAR_SQL}
             AND b.type = 'ARTICLE'
         ORDER BY qualis desc;
         """
@@ -637,7 +642,7 @@ class ArticleDistinctNovoCsvDbQuery(BaseQuery):
 class ProductionDistinctNovoCsvDbQuery(BaseQuery):
     @override
     def build_sql(self) -> str:
-        return """
+        return f"""
         SELECT DISTINCT
             title::TEXT, qualis::TEXT, jcr::TEXT, b.year::TEXT AS year,
             gp.graduate_program_id::TEXT AS graduate_program_id, b.year::TEXT as year_pos,
@@ -649,7 +654,7 @@ class ProductionDistinctNovoCsvDbQuery(BaseQuery):
         WHERE gpr.graduate_program_id = gp.graduate_program_id
             AND gpr.researcher_id = r.id
             AND r.id = b.researcher_id
-            AND b.year::INT = gpr.year
+            AND b.year::INT BETWEEN {LAST_10_YEARS_START_SQL} AND {CURRENT_YEAR_SQL}
         order by qualis desc;
         """
 

@@ -54,7 +54,6 @@ async def test_scholarship_institution_and_graduate_program_facets(
         GraduateProgramResearcher(
             graduate_program_id=gp.graduate_program_id,
             researcher_id=r.id,
-            year=2025,
             type_='PERMANENTE',
         )
     )

@@ -3,6 +3,12 @@ from typing import Any, Dict, List, Set
 
 from sqlalchemy import text
 
+# Período fixo usado pelos endpoints legados que expunham
+# graduate_program_researcher.year (coluna removida): os últimos 10 anos,
+# incluindo o corrente.
+CURRENT_YEAR_SQL = 'EXTRACT(YEAR FROM CURRENT_DATE)::INT'
+LAST_10_YEARS_START_SQL = f'({CURRENT_YEAR_SQL} - 9)'
+
 
 class BaseQuery:
     SUPPORTED_FILTERS: Set[str] = set()

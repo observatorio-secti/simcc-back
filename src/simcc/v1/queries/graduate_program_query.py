@@ -1,6 +1,6 @@
 from typing import Set
 
-from simcc.v1.queries.base import BaseQuery
+from simcc.v1.queries.base import CURRENT_YEAR_SQL, BaseQuery
 from simcc.v1.repositories import tools
 
 
@@ -155,7 +155,7 @@ class GraduateProgramResearcherQuery(BaseQuery):
             r.name,
             graduate_program_id,
             gpr.type_ AS type,
-            gpr.year
+            {CURRENT_YEAR_SQL} AS year
         FROM
             graduate_program_researcher gpr
             LEFT JOIN researcher r ON gpr.researcher_id = r.id
