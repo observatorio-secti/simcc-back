@@ -6441,6 +6441,48 @@
         "title": "ProfessionalExperience",
         "type": "object"
       },
+      "QualisCountsSummary": {
+        "properties": {
+          "by_qualis": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "description": "Quantidade de artigos canônicos por estrato Qualis",
+            "propertyNames": {
+              "enum": [
+                "A1",
+                "A2",
+                "A3",
+                "A4",
+                "B1",
+                "B2",
+                "B3",
+                "B4",
+                "B5",
+                "C",
+                "not_rated",
+                "not_applicable"
+              ]
+            },
+            "title": "By Qualis",
+            "type": "object"
+          },
+          "citations": {
+            "default": 0,
+            "description": "Soma de citações (OpenAlex) dos artigos no recorte",
+            "title": "Citations",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "description": "Total de artigos canônicos no recorte",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "title": "QualisCountsSummary",
+        "type": "object"
+      },
       "ReportDetail": {
         "description": "Dossiê detalhado de relatório técnico.",
         "properties": {
@@ -7991,6 +8033,17 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "qualis_counts": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QualisCountsSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Contagem de artigos por Qualis e citações (com include=qualis_counts)"
           }
         },
         "required": [
@@ -10255,6 +10308,151 @@
           }
         },
         "summary": "Get Production Metric",
+        "tags": [
+          "Metrics v2"
+        ]
+      }
+    },
+    "/metrics/terms": {
+      "get": {
+        "description": "Palavras mais frequentes nos títulos das produções do escopo\n(nuvem de palavras), sem stopwords.",
+        "operationId": "get_metrics_terms_metrics_terms_get",
+        "parameters": [
+          {
+            "description": "IDs das instituições",
+            "in": "query",
+            "name": "institution_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "IDs das instituições",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Institution Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "IDs dos programas de pós-graduação",
+            "in": "query",
+            "name": "graduate_program_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "IDs dos programas de pós-graduação",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Graduate Program Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "IDs dos pesquisadores",
+            "in": "query",
+            "name": "researcher_id",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "IDs dos pesquisadores",
+              "items": {
+                "format": "uuid",
+                "type": "string"
+              },
+              "title": "Researcher Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Ano inicial",
+            "in": "query",
+            "name": "year_start",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ano inicial",
+              "title": "Year Start"
+            }
+          },
+          {
+            "description": "Ano final",
+            "in": "query",
+            "name": "year_end",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Ano final",
+              "title": "Year End"
+            }
+          },
+          {
+            "description": "Slugs das coleções (sem filtro por padrão). Use 'all' ou '*' para todas as coleções",
+            "in": "query",
+            "name": "collection",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Slugs das coleções (sem filtro por padrão). Use 'all' ou '*' para todas as coleções",
+              "items": {
+                "type": "string"
+              },
+              "title": "Collection",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Quantidade de termos",
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 30,
+              "description": "Quantidade de termos",
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TermsResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Parâmetros inválidos"
+          }
+        },
+        "summary": "Get Metrics Terms",
         "tags": [
           "Metrics v2"
         ]
@@ -15090,13 +15288,13 @@
             }
           },
           {
-            "description": "Recursos adicionais opt-in (ex.: matches)",
+            "description": "Recursos adicionais opt-in (ex.: matches, qualis_counts)",
             "in": "query",
             "name": "include",
             "required": false,
             "schema": {
               "default": [],
-              "description": "Recursos adicionais opt-in (ex.: matches)",
+              "description": "Recursos adicionais opt-in (ex.: matches, qualis_counts)",
               "items": {
                 "type": "string"
               },

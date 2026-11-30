@@ -109,7 +109,7 @@ def facet_param(name: str) -> str | list[str]:
 FACETS_DESCRIPTION = (
     f'Lista de facets opt-in ({", ".join(sorted(ALLOWED_FACETS))})'
 )
-ALLOWED_INCLUDES = {'matches'}
+ALLOWED_INCLUDES = {'matches', 'qualis_counts'}
 
 
 class SearchOptions(BaseModel):
@@ -119,7 +119,9 @@ class SearchOptions(BaseModel):
     )
     include: list[str] = Field(
         default=[],
-        description='Recursos adicionais opt-in (ex.: matches)',
+        description=(
+            'Recursos adicionais opt-in (ex.: matches, qualis_counts)'
+        ),
     )
     matches_limit: int = Field(
         3,

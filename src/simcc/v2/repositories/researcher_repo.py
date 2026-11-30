@@ -1,5 +1,6 @@
 """Repositório de acesso a dados para pesquisadores v2 sobre MVs."""
 
+from typing import Optional
 from uuid import UUID
 
 from sqlalchemy import (
@@ -16,6 +17,8 @@ from sqlalchemy import (
     select,
     union_all,
 )
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from simcc.core.db.models.institution import Institution
@@ -37,6 +40,7 @@ from simcc.v2.repositories.researcher_filters import (
     search_tsquery,
 )
 from simcc.v2.repositories.search_tables import (
+    mv_canonical_articles,
     mv_researcher_search,
     mv_search_documents,
 )
@@ -45,11 +49,13 @@ from simcc.v2.schemas.filters import ResearcherFilter
 from simcc.v2.schemas.institution import InstitutionRef
 from simcc.v2.schemas.kinds import from_db
 from simcc.v2.schemas.params import PaginationParams, SortParams
+from simcc.v2.schemas.qualis import qualis_key_from_db
 from simcc.v2.schemas.researcher import (
     MV_COUNT_FIELDS,
     Affiliation,
     MatchesSummary,
     MatchItem,
+    QualisCountsSummary,
     ResearcherCounts,
     ResearcherSummary,
     researcher_image_url,
@@ -396,3 +402,62 @@ def _snippet_fields(marked: str | None) -> dict:
         return {'snippet': None, 'highlights': []}
     snippet, highlights = parse_highlight(marked)
     return {'snippet': snippet, 'highlights': highlights}
+
+
+async def fetch_qualis_counts(
+    session: AsyncSession,
+    page_ids: list[UUID],
+    *,
+    year_start: Optional[int] = None,
+    year_end: Optional[int] = None,
+) -> dict[UUID, QualisCountsSummary]:
+    """Contagem de artigos canônicos por estrato Qualis e citações por
+    pesquisador da página, opcionalmente filtrada por janela de anos."""
+    result: dict[UUID, QualisCountsSummary] = {
+        pid: QualisCountsSummary() for pid in page_ids
+    }
+    if not page_ids:
+        return result
+
+    a = mv_canonical_articles
+    conds: list[ColumnElement[bool]] = [
+        a.c.researcher_ids.op('&&')(
+            cast(page_ids, ARRAY(PG_UUID(as_uuid=True)))
+        )
+    ]
+    if year_start is not None:
+        conds.append(a.c.year >= year_start)
+    if year_end is not None:
+        conds.append(a.c.year <= year_end)
+
+    unnested = (
+        select(
+            func.unnest(a.c.researcher_ids).label('researcher_id'),
+            a.c.qualis,
+            a.c.citations_count,
+        )
+        .where(*conds)
+        .subquery()
+    )
+    stmt = (
+        select(
+            unnested.c.researcher_id,
+            unnested.c.qualis,
+            func.count().label('n'),
+            func.coalesce(func.sum(unnested.c.citations_count), 0).label(
+                'citations'
+            ),
+        )
+        .where(unnested.c.researcher_id.in_(page_ids))
+        .group_by(unnested.c.researcher_id, unnested.c.qualis)
+    )
+
+    rows = (await session.execute(stmt)).mappings().all()
+    for row in rows:
+        summary = result[row['researcher_id']]
+        key = qualis_key_from_db(row['qualis'])
+        count = int(row['n'])
+        summary.by_qualis[key] = summary.by_qualis.get(key, 0) + count
+        summary.total += count
+        summary.citations += int(row['citations'])
+    return result

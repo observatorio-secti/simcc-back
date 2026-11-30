@@ -15,7 +15,11 @@ from simcc.v2.schemas.base import V2Model
 from simcc.v2.schemas.envelope import Meta
 from simcc.v2.schemas.kinds import ProductionKind
 from simcc.v2.schemas.params import Pagination
-from simcc.v2.schemas.production import ProductionBaseFilter
+from simcc.v2.schemas.production import (
+    MAX_VALID_YEAR,
+    MIN_VALID_YEAR,
+    ProductionBaseFilter,
+)
 from simcc.v2.schemas.qualis import (
     QualisFilterValue,
     QualisRank,
@@ -210,6 +214,51 @@ class ScholarshipListResponse(BaseModel):
 # =========================================================================
 # Termos do pesquisador
 # =========================================================================
+
+
+class TermsFilter(BaseModel):
+    """Filtros de escopo para `GET /v2/metrics/terms`."""
+
+    institution_id: list[UUID] = Field(
+        default_factory=list, description='IDs das instituições'
+    )
+    graduate_program_id: list[UUID] = Field(
+        default_factory=list, description='IDs dos programas de pós-graduação'
+    )
+    researcher_id: list[UUID] = Field(
+        default_factory=list, description='IDs dos pesquisadores'
+    )
+    year_start: Optional[int] = Field(None, description='Ano inicial')
+    year_end: Optional[int] = Field(None, description='Ano final')
+    collection: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Slugs das coleções (sem filtro por padrão). Use 'all' ou '*' "
+            'para todas as coleções'
+        ),
+    )
+
+    @field_validator('collection', mode='before')
+    @classmethod
+    def _normalize_collection(cls, v: Any) -> Any:
+        return ProductionBaseFilter._normalize_collection(v)
+
+    @field_validator('year_start', 'year_end')
+    @classmethod
+    def _valid_year(cls, v: Optional[int]) -> Optional[int]:
+        if v is not None and (v < MIN_VALID_YEAR or v > MAX_VALID_YEAR):
+            raise ValueError('Ano deve estar entre 1900 e 2100')
+        return v
+
+    @model_validator(mode='after')
+    def _validate_year_range(self) -> 'TermsFilter':
+        if (
+            self.year_start is not None
+            and self.year_end is not None
+            and self.year_start > self.year_end
+        ):
+            raise ValueError('year_start não pode ser maior que year_end')
+        return self
 
 
 class TermsParams(BaseModel):

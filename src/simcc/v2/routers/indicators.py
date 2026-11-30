@@ -30,6 +30,8 @@ from simcc.v2.schemas.indicators import (
     ScholarshipListResponse,
     ScholarshipOptions,
     ScholarshipSort,
+    Term,
+    TermsFilter,
     TermsParams,
     TermsResponse,
 )
@@ -354,4 +356,49 @@ async def get_general_metrics(
     return DetailResponse(
         data=metrics,
         meta=await build_meta(session, start, cached=False),
+    )
+
+
+@router.get(
+    '/metrics/terms',
+    response_model=TermsResponse,
+    responses=LIST_ERROR_RESPONSES,
+    dependencies=[Depends(forbid_unknown_params(TermsFilter, TermsParams))],
+    tags=['Metrics v2'],
+)
+async def get_metrics_terms(
+    session: AsyncSession,
+    cache: SearchCacheDep,
+    filters: _query(TermsFilter),
+    params: _query(TermsParams),
+) -> TermsResponse:
+    """Palavras mais frequentes nos títulos das produções do escopo
+    (nuvem de palavras), sem stopwords."""
+    start = time.perf_counter()
+    raw_filters = filters.model_dump(mode='json')
+    norm_filters = {
+        k: sorted(v) if isinstance(v, list) else v
+        for k, v in raw_filters.items()
+    }
+    cache_key = await cache.build_key(
+        'metrics_terms', {'filters': norm_filters, 'limit': params.limit}
+    )
+    if cache_key is not None:
+        cached = await cache.get(cache_key)
+        if cached is not None:
+            terms = [Term.model_validate(item) for item in cached]
+            return TermsResponse(
+                data=terms,
+                meta=await build_meta(session, start, cached=True),
+            )
+
+    terms = await indicators_repo.fetch_terms(
+        session, filters, params.limit
+    )
+    if cache_key is not None:
+        await cache.set(
+            cache_key, [t.model_dump(mode='json') for t in terms]
+        )
+    return TermsResponse(
+        data=terms, meta=await build_meta(session, start, cached=False)
     )

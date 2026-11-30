@@ -13,6 +13,7 @@ from simcc.v2.schemas.graduate_program import GraduateProgramRef
 from simcc.v2.schemas.institution import InstitutionRef
 from simcc.v2.schemas.kinds import MatchSourceType, SourceType
 from simcc.v2.schemas.params import Pagination
+from simcc.v2.schemas.qualis import QualisKey
 from simcc.v2.schemas.research_group import ResearchGroupRef
 
 FiltersApplied = ResearcherFilter
@@ -132,8 +133,29 @@ class ResearcherBase(V2Model):
         return data
 
 
+class QualisCountsSummary(BaseModel):
+    by_qualis: dict[QualisKey, int] = Field(
+        default_factory=dict,
+        description='Quantidade de artigos canônicos por estrato Qualis',
+    )
+    total: int = Field(
+        0, description='Total de artigos canônicos no recorte'
+    )
+    citations: int = Field(
+        0, description='Soma de citações (OpenAlex) dos artigos no recorte'
+    )
+
+
 class ResearcherSummary(ResearcherBase):
     matches: Optional[MatchesSummary] = None
+    qualis_counts: Optional[QualisCountsSummary] = Field(
+        None,
+        exclude_if=lambda v: v is None,
+        description=(
+            'Contagem de artigos por Qualis e citações '
+            '(com include=qualis_counts)'
+        ),
+    )
 
 
 class ResearcherIdentifiers(V2Model):

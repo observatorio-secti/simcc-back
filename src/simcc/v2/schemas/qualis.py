@@ -13,6 +13,20 @@ QualisRank = Literal[
     'A1', 'A2', 'A3', 'A4', 'B1', 'B2', 'B3', 'B4', 'B5', 'C'
 ]
 QualisStatus = Literal['not_rated', 'not_applicable']
+QualisKey = Literal[
+    'A1',
+    'A2',
+    'A3',
+    'A4',
+    'B1',
+    'B2',
+    'B3',
+    'B4',
+    'B5',
+    'C',
+    'not_rated',
+    'not_applicable',
+]
 
 _RANKS = frozenset(QualisRank.__args__)
 _STATUS_TO_DB = {'not_rated': 'SQ', 'not_applicable': 'NP'}
@@ -35,6 +49,12 @@ def qualis_from_db(value: str) -> Optional[str]:
     """Valor do banco → valor de filtro/faceta (estrato ou motivo)."""
     rank, status = parse_qualis(value)
     return rank or status
+
+
+def qualis_key_from_db(value: Optional[str]) -> str:
+    """Valor do banco → chave de contagem (NULL/vazio/SQ → not_rated)."""
+    rank, status = parse_qualis(value)
+    return rank or status or 'not_rated'
 
 
 def qualis_to_db(value: str) -> str:

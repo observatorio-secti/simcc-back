@@ -110,3 +110,14 @@ Precisam ser publicadas junto com a versão do front que as consome.
 ### Acréscimos (não quebram)
 
 - `GET /v2/graduate-program`: cada item de `data` (`GraduateProgramSummary`) passa a incluir `type` (ex.: `Mestrado`, `Mestrado/Doutorado`), além do filtro `?type=` e da faceta disjuntiva `facets=type`.
+
+## 2026-11-30 — Contagem Qualis por pesquisador e nuvem de termos por escopo
+
+### Acréscimos (não quebram)
+
+- `GET /v2/researcher?include=qualis_counts`: adiciona `qualis_counts` (`by_qualis`, `total`, `citations`) em cada item de `data`, calculado sobre `mv_canonical_articles` para a página corrente (respeitando `year_start` e `year_end` quando informados, sem a limitação de `per_page <= 50` de `include=matches`). Valores sem estrato (`SQ`, `null`, vazio) são consolidados em `not_rated` para garantir `sum(by_qualis) == total`.
+- `GET /v2/metrics/terms`: palavras mais frequentes nos títulos das produções agregadas por escopo (`institution_id`, `graduate_program_id`, `researcher_id`, `year_start`, `year_end`, `collection`, `limit`), já sem stopwords (`STOPWORDS`) e com cache Redis (`SearchCacheDep`).
+
+### Operação
+
+- Cache de busca: `SCHEMA_VERSION = 6`.

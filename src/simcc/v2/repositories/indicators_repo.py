@@ -15,8 +15,6 @@ from sqlalchemy import (
     select,
     union_all,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
-from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from simcc.core.db.models.graduate_program import (
@@ -41,6 +39,7 @@ from simcc.v2.schemas.indicators import (
     ScholarshipSort,
     SeriesPoint,
     Term,
+    TermsFilter,
 )
 from simcc.v2.schemas.params import PaginationParams
 from simcc.v2.schemas.production import ProductionBaseFilter
@@ -346,18 +345,28 @@ async def fetch_scholarship_facets(
 # =========================================================================
 
 
-async def fetch_researcher_terms(
-    session: AsyncSession, researcher_id: UUID, limit: int
+async def fetch_terms(
+    session: AsyncSession,
+    filters: TermsFilter,
+    limit: int,
 ) -> list[Term]:
-    """Palavras mais frequentes nos títulos das produções do pesquisador.
+    """Palavras mais frequentes nos títulos das produções do escopo.
 
-    Cada título conta uma vez por palavra. Palavras com até 3 letras e
-    stopwords ficam de fora (mesma regra da V1).
+    Cada obra canônica conta uma vez por palavra. Palavras com até 3 letras
+    e stopwords ficam de fora (mesma regra da V1).
     """
-    target = cast([researcher_id], ARRAY(PG_UUID(as_uuid=True)))
+    prod_filters = ProductionBaseFilter(
+        institution_id=filters.institution_id,
+        graduate_program_id=filters.graduate_program_id,
+        researcher_id=filters.researcher_id,
+        year_start=filters.year_start,
+        year_end=filters.year_end,
+        collection=filters.collection,
+    )
     titles = union_all(*(
         select(table.c.title.label('title')).where(
-            table.c.researcher_ids.op('@>')(target)
+            table.c.title.isnot(None),
+            *build_production_conditions(table, prod_filters),
         )
         for table in PRODUCTION_TABLES.values()
     )).subquery()
@@ -384,6 +393,15 @@ async def fetch_researcher_terms(
     )
     rows = (await session.execute(stmt)).mappings().all()
     return [Term(term=row['lexeme'], frequency=row['n']) for row in rows]
+
+
+async def fetch_researcher_terms(
+    session: AsyncSession, researcher_id: UUID, limit: int
+) -> list[Term]:
+    """Palavras mais frequentes nos títulos das produções do pesquisador."""
+    return await fetch_terms(
+        session, TermsFilter(researcher_id=[researcher_id]), limit
+    )
 
 
 # =========================================================================

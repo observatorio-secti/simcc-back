@@ -201,6 +201,18 @@ async def _run_search(
             if r.id in matches_map:
                 r.matches = matches_map[r.id]
 
+    # Inclusão de qualis_counts (artigos por estrato Qualis + citações)
+    if 'qualis_counts' in resolved_options.include and items:
+        qualis_map = await researcher_repo.fetch_qualis_counts(
+            session=session,
+            page_ids=[r.id for r in items],
+            year_start=resolved_filters.year_start,
+            year_end=resolved_filters.year_end,
+        )
+        for r in items:
+            if r.id in qualis_map:
+                r.qualis_counts = qualis_map[r.id]
+
     # Cálculo dos facets opt-in
     facets = None
     if resolved_options.facets:
