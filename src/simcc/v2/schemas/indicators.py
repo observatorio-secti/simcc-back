@@ -13,7 +13,11 @@ from pydantic import (
 
 from simcc.v2.schemas.base import V2Model
 from simcc.v2.schemas.envelope import Meta
-from simcc.v2.schemas.kinds import ProductionKind
+from simcc.v2.schemas.kinds import (
+    ProductionKind,
+    ProductionKindParam,
+    normalize_kind_list,
+)
 from simcc.v2.schemas.params import Pagination
 from simcc.v2.schemas.production import (
     MAX_VALID_YEAR,
@@ -217,7 +221,12 @@ class ScholarshipListResponse(BaseModel):
 
 
 class TermsFilter(BaseModel):
-    """Filtros de escopo para `GET /v2/metrics/terms`."""
+    """Filtros de escopo para `GET /v2/metrics/terms`.
+
+    Exige ao menos um filtro de escopo (`institution_id`,
+    `graduate_program_id` ou `researcher_id`). Quando `source_type` não é
+    informado, agrega títulos de todos os 12 tipos de produção canônicos.
+    """
 
     institution_id: list[UUID] = Field(
         default_factory=list, description='IDs das instituições'
@@ -227,6 +236,13 @@ class TermsFilter(BaseModel):
     )
     researcher_id: list[UUID] = Field(
         default_factory=list, description='IDs dos pesquisadores'
+    )
+    source_type: list[ProductionKindParam] = Field(
+        default_factory=list,
+        description=(
+            'Tipos de produção considerados (ex.: article, book, guidance). '
+            'Quando omitido, agrega todos os 12 tipos canônicos'
+        ),
     )
     year_start: Optional[int] = Field(None, description='Ano inicial')
     year_end: Optional[int] = Field(None, description='Ano final')
@@ -243,6 +259,11 @@ class TermsFilter(BaseModel):
     def _normalize_collection(cls, v: Any) -> Any:
         return ProductionBaseFilter._normalize_collection(v)
 
+    @field_validator('source_type', mode='before')
+    @classmethod
+    def _normalize_source_type(cls, v: Any) -> Any:
+        return normalize_kind_list(v)
+
     @field_validator('year_start', 'year_end')
     @classmethod
     def _valid_year(cls, v: Optional[int]) -> Optional[int]:
@@ -251,7 +272,16 @@ class TermsFilter(BaseModel):
         return v
 
     @model_validator(mode='after')
-    def _validate_year_range(self) -> 'TermsFilter':
+    def _validate_scope_and_years(self) -> 'TermsFilter':
+        if (
+            not self.institution_id
+            and not self.graduate_program_id
+            and not self.researcher_id
+        ):
+            raise ValueError(
+                'Informe ao menos um filtro de escopo: institution_id, '
+                'graduate_program_id ou researcher_id'
+            )
         if (
             self.year_start is not None
             and self.year_end is not None
@@ -266,7 +296,10 @@ class TermsParams(BaseModel):
 
 
 class Term(BaseModel):
-    term: str = Field(description='Palavra (sem acento, minúscula)')
+    term: str = Field(
+        description='Palavra normalizada (sem acento, minúscula)'
+    )
+    label: str = Field(description='Grafia mais frequente com acento')
     frequency: int = Field(description='Títulos em que a palavra aparece')
 
 

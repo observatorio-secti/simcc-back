@@ -102,6 +102,9 @@ def normalize_kind_list(value: Any) -> Any:
 # A normalização fica no tipo (e não num validador do model) porque o
 # FastAPI valida cada parâmetro de query antes de montar o model.
 SourceTypeParam = Annotated[SourceType, BeforeValidator(normalize_kind)]
+ProductionKindParam = Annotated[
+    ProductionKind, BeforeValidator(normalize_kind)
+]
 DictionaryTypeParam = Annotated[
     DictionaryType, BeforeValidator(normalize_kind)
 ]

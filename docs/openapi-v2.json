@@ -8842,14 +8842,20 @@
             "title": "Frequency",
             "type": "integer"
           },
+          "label": {
+            "description": "Grafia mais frequente com acento",
+            "title": "Label",
+            "type": "string"
+          },
           "term": {
-            "description": "Palavra (sem acento, minúscula)",
+            "description": "Palavra normalizada (sem acento, minúscula)",
             "title": "Term",
             "type": "string"
           }
         },
         "required": [
           "term",
+          "label",
           "frequency"
         ],
         "title": "Term",
@@ -10315,7 +10321,7 @@
     },
     "/metrics/terms": {
       "get": {
-        "description": "Palavras mais frequentes nos títulos das produções do escopo\n(nuvem de palavras), sem stopwords.",
+        "description": "Palavras mais frequentes nos títulos das produções do escopo\n(nuvem de palavras), sem stopwords e com `label` acentuado.\n\nExige ao menos um filtro de escopo (`institution_id`,\n`graduate_program_id` ou `researcher_id`). Sem `source_type`, agrega os\n12 tipos de produção canônicos.",
         "operationId": "get_metrics_terms_metrics_terms_get",
         "parameters": [
           {
@@ -10363,6 +10369,35 @@
                 "type": "string"
               },
               "title": "Researcher Id",
+              "type": "array"
+            }
+          },
+          {
+            "description": "Tipos de produção considerados (ex.: article, book, guidance). Quando omitido, agrega todos os 12 tipos canônicos",
+            "in": "query",
+            "name": "source_type",
+            "required": false,
+            "schema": {
+              "default": [],
+              "description": "Tipos de produção considerados (ex.: article, book, guidance). Quando omitido, agrega todos os 12 tipos canônicos",
+              "items": {
+                "enum": [
+                  "article",
+                  "book",
+                  "book_chapter",
+                  "software",
+                  "patent",
+                  "event",
+                  "research_project",
+                  "brand",
+                  "guidance",
+                  "report",
+                  "magazine_text",
+                  "event_work"
+                ],
+                "type": "string"
+              },
+              "title": "Source Type",
               "type": "array"
             }
           },
@@ -15244,7 +15279,21 @@
                 "name",
                 "id",
                 "relevance",
-                "matches"
+                "matches",
+                "articles",
+                "citations",
+                "qualis_a1",
+                "qualis_a2",
+                "qualis_a3",
+                "qualis_a4",
+                "qualis_b1",
+                "qualis_b2",
+                "qualis_b3",
+                "qualis_b4",
+                "qualis_b5",
+                "qualis_c",
+                "qualis_not_rated",
+                "qualis_not_applicable"
               ],
               "title": "Sort By",
               "type": "string"

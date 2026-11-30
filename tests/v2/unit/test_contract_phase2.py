@@ -155,7 +155,11 @@ async def test_researcher_terms_and_production_metric(
     terms = client.get(f'/v2/researcher/{researcher.id}/terms?limit=3')
     assert terms.status_code == HTTPStatus.OK
     first = terms.json()['data'][0]
-    assert first == {'term': 'aprendizado', 'frequency': 3}
+    assert first == {
+        'term': 'aprendizado',
+        'label': 'aprendizado',
+        'frequency': 3,
+    }
     assert all(t['term'] != 'para' for t in terms.json()['data'])
 
     metric = client.get(

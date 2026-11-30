@@ -62,11 +62,46 @@ def build_pagination(
 # padrão.
 SCORE_SORTS = {'relevance', 'matches'}
 
+# Ordenações por métricas de artigos/Qualis (padrão `desc`, não exigem `q`).
+QUALIS_SORT_KEYS: dict[str, str] = {
+    'qualis_a1': 'A1',
+    'qualis_a2': 'A2',
+    'qualis_a3': 'A3',
+    'qualis_a4': 'A4',
+    'qualis_b1': 'B1',
+    'qualis_b2': 'B2',
+    'qualis_b3': 'B3',
+    'qualis_b4': 'B4',
+    'qualis_b5': 'B5',
+    'qualis_c': 'C',
+    'qualis_not_rated': 'not_rated',
+    'qualis_not_applicable': 'not_applicable',
+}
+QUALIS_SORTS = {'articles', 'citations', *QUALIS_SORT_KEYS}
+DESC_DEFAULT_SORTS = SCORE_SORTS | QUALIS_SORTS
+
 
 class SortParams(BaseModel):
-    sort_by: Literal['name', 'id', 'relevance', 'matches'] = Field(
-        'name', description='Campo para ordenação'
-    )
+    sort_by: Literal[
+        'name',
+        'id',
+        'relevance',
+        'matches',
+        'articles',
+        'citations',
+        'qualis_a1',
+        'qualis_a2',
+        'qualis_a3',
+        'qualis_a4',
+        'qualis_b1',
+        'qualis_b2',
+        'qualis_b3',
+        'qualis_b4',
+        'qualis_b5',
+        'qualis_c',
+        'qualis_not_rated',
+        'qualis_not_applicable',
+    ] = Field('name', description='Campo para ordenação')
     sort_order: Optional[Literal['asc', 'desc']] = Field(
         None, description='Direção da ordenação (asc/desc)'
     )
@@ -74,7 +109,9 @@ class SortParams(BaseModel):
     @model_validator(mode='after')
     def set_default_sort_order(self) -> 'SortParams':
         if self.sort_order is None:
-            self.sort_order = 'desc' if self.sort_by in SCORE_SORTS else 'asc'
+            self.sort_order = (
+                'desc' if self.sort_by in DESC_DEFAULT_SORTS else 'asc'
+            )
         return self
 
 

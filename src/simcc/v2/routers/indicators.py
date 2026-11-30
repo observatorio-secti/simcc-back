@@ -373,7 +373,11 @@ async def get_metrics_terms(
     params: _query(TermsParams),
 ) -> TermsResponse:
     """Palavras mais frequentes nos títulos das produções do escopo
-    (nuvem de palavras), sem stopwords."""
+    (nuvem de palavras), sem stopwords e com `label` acentuado.
+
+    Exige ao menos um filtro de escopo (`institution_id`,
+    `graduate_program_id` ou `researcher_id`). Sem `source_type`, agrega os
+    12 tipos de produção canônicos."""
     start = time.perf_counter()
     raw_filters = filters.model_dump(mode='json')
     norm_filters = {

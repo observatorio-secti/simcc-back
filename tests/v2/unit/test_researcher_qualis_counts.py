@@ -226,3 +226,118 @@ async def test_qualis_counts_by_program_institution_and_year(
     )
     assert res_cached.status_code == HTTPStatus.OK
     assert res_cached.json()['meta']['cached'] is True
+
+
+@pytest.mark.asyncio
+async def test_qualis_counts_sorting_by_articles_citations_and_stratum(
+    client,
+    session,
+    researcher_factory,
+    institution_factory,
+    refresh_mvs,
+):
+    inst = await institution_factory(name='Inst Sort Qualis')
+    r_many = await researcher_factory(
+        name='Carlos Muitos', institution_id=inst.id
+    )
+    r_cited = await researcher_factory(
+        name='Ana Citada', institution_id=inst.id
+    )
+    r_zero = await researcher_factory(
+        name='Bruno Zero', institution_id=inst.id
+    )
+
+    mag_id = uuid.uuid4()
+    await session.execute(
+        text(
+            'INSERT INTO periodical_magazine (id, name, issn) '
+            "VALUES (:id, 'Revista Sort', '3333-4444')"
+        ),
+        {'id': mag_id},
+    )
+    # r_many: 3 artigos (2 SQ + 1 B1), 6 citações
+    for seq, (q, cit) in enumerate((('SQ', 2), (None, 2), ('B1', 2)), start=1):
+        await _insert_article(
+            session,
+            researcher_id=r_many.id,
+            seq=seq,
+            title=f'Artigo Many {seq}',
+            year=2023,
+            doi=f'10.3000/many-{seq}',
+            qualis=q,
+            citations=cit,
+            mag_id=mag_id,
+        )
+    # r_cited: 2 artigos A1, 50 citações (1 em 2023, 1 em 2019)
+    await _insert_article(
+        session,
+        researcher_id=r_cited.id,
+        seq=1,
+        title='Artigo Cited 2023',
+        year=2023,
+        doi='10.3000/cited-1',
+        qualis='A1',
+        citations=30,
+        mag_id=mag_id,
+    )
+    await _insert_article(
+        session,
+        researcher_id=r_cited.id,
+        seq=2,
+        title='Artigo Cited 2019',
+        year=2019,
+        doi='10.3000/cited-2',
+        qualis='A1',
+        citations=20,
+        mag_id=mag_id,
+    )
+    await session.commit()
+    await refresh_mvs()
+
+    # sort_by=articles (desc padrão): Carlos (3), Ana (2), Bruno (0)
+    by_art = client.get(
+        f'/v2/researcher?institution_id={inst.id}'
+        '&include=qualis_counts&sort_by=articles'
+    ).json()
+    assert by_art['sort'] == {'by': 'articles', 'order': 'desc'}
+    assert [i['name'] for i in by_art['data']] == [
+        'Carlos Muitos',
+        'Ana Citada',
+        'Bruno Zero',
+    ]
+
+    # sort_by=citations (desc padrão): Ana (50), Carlos (6), Bruno (0)
+    by_cit = client.get(
+        f'/v2/researcher?institution_id={inst.id}'
+        '&include=qualis_counts&sort_by=citations'
+    ).json()
+    assert [i['name'] for i in by_cit['data']] == [
+        'Ana Citada',
+        'Carlos Muitos',
+        'Bruno Zero',
+    ]
+
+    # sort_by=qualis_a1 com paginação per_page=1
+    page1 = client.get(
+        f'/v2/researcher?institution_id={inst.id}'
+        '&include=qualis_counts&sort_by=qualis_a1&page=1&per_page=1'
+    ).json()
+    page2 = client.get(
+        f'/v2/researcher?institution_id={inst.id}'
+        '&include=qualis_counts&sort_by=qualis_a1&page=2&per_page=1'
+    ).json()
+    assert [i['name'] for i in page1['data']] == ['Ana Citada']
+    # Empate 0 A1 entre Bruno e Carlos desempata por nome ASC
+    assert [i['name'] for i in page2['data']] == ['Bruno Zero']
+
+    # sort_by=qualis_not_rated (asc): Ana (0), Bruno (0), Carlos (2)
+    by_nr_asc = client.get(
+        f'/v2/researcher?institution_id={inst.id}'
+        '&include=qualis_counts&sort_by=qualis_not_rated&sort_order=asc'
+    ).json()
+    assert [i['name'] for i in by_nr_asc['data']] == [
+        'Ana Citada',
+        'Bruno Zero',
+        'Carlos Muitos',
+    ]
+    assert r_zero.id is not None

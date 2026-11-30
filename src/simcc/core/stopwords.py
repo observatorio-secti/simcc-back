@@ -491,3 +491,29 @@ STOPWORDS = {
     'yourself',
     'yourselves',
 }
+
+# Termos genéricos de títulos acadêmicos (sem acento, minúsculas),
+# versionados em código para persistir entre reinícios de container.
+ACADEMIC_STOPWORDS = {
+    'analise',
+    'analises',
+    'caso',
+    'casos',
+    'estudo',
+    'estudos',
+    'partir',
+    'perfil',
+    'perfis',
+    'pesquisa',
+    'pesquisas',
+    'projeto',
+    'projetos',
+    'proposta',
+    'propostas',
+    'relato',
+    'relatos',
+    'revisao',
+    'revisoes',
+}
+
+STOPWORDS |= ACADEMIC_STOPWORDS

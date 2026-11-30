@@ -1,4 +1,4 @@
-# ruff: noqa: PLR2004, PLR0913, PLR0917
+# ruff: noqa: PLR2004, PLR0913, PLR0914, PLR0917
 """Testes de `GET /v2/metrics/terms` (nuvem de palavras por escopo)."""
 
 import uuid
@@ -45,8 +45,49 @@ async def test_metrics_terms_by_scope_stopwords_and_cache(
         ),
     ])
 
-    # Marcas/artigos: "Aprendizado" aparece em 2022 e 2023; um título
-    # duplicado entre r1 e r2 deve contar apenas uma vez na MV canônica.
+    # Marcas e artigos: testa source_type=article, label acentuado,
+    # stopwords acadêmicas e agrupamento singular/plural.
+    mag_id = uuid.uuid4()
+    await session.execute(
+        text(
+            'INSERT INTO periodical_magazine (id, name, issn) '
+            "VALUES (:id, 'Revista Termos', '9999-8888')"
+        ),
+        {'id': mag_id},
+    )
+    for seq, (rid, title, year) in enumerate((
+        (r1.id, 'Educação em redes de aprendizado 2022', 2022),
+        (r2.id, 'Educação em redes de aprendizado 2022', 2022),
+        (r1.id, 'Análise de estudo sobre rede neural e educação', 2023),
+        (r2.id, 'Relato de pesquisa e proposta em educacao', 2023),
+    )):
+        prod_id = uuid.uuid4()
+        await session.execute(
+            text(
+                'INSERT INTO bibliographic_production '
+                '(id, sequence_code, title, type, year, year_, '
+                'researcher_id, doi) '
+                "VALUES (:id, :s, :t, 'ARTICLE', :y, :yi, :r, :doi)"
+            ),
+            {
+                'id': prod_id,
+                's': seq,
+                't': title,
+                'y': str(year),
+                'yi': year,
+                'r': rid,
+                'doi': f'10.2000/{title[:12]}-{year}',
+            },
+        )
+        await session.execute(
+            text(
+                'INSERT INTO bibliographic_production_article '
+                '(bibliographic_production_id, periodical_magazine_id, '
+                "qualis) VALUES (:id, :mag, 'A1')"
+            ),
+            {'id': prod_id, 'mag': mag_id},
+        )
+
     for seq, (rid, title, year) in enumerate((
         (r1.id, 'Aprendizado de máquina para saúde 2022', 2022),
         (r2.id, 'Aprendizado de máquina para saúde 2022', 2022),
@@ -64,34 +105,54 @@ async def test_metrics_terms_by_scope_stopwords_and_cache(
     await session.commit()
     await refresh_mvs()
 
+    # 1) source_type=article conta apenas artigos, com label acentuado,
+    # sem stopwords acadêmicas e com singular/plural (rede + redes -> rede)
+    res_art = client.get(
+        f'/v2/metrics/terms?graduate_program_id={gp.graduate_program_id}'
+        '&source_type=article&limit=10'
+    )
+    assert res_art.status_code == HTTPStatus.OK, res_art.text
+    by_term_art = {t['term']: t for t in res_art.json()['data']}
+    assert by_term_art['educacao'] == {
+        'term': 'educacao',
+        'label': 'educação',
+        'frequency': 3,
+    }
+    assert by_term_art['rede']['frequency'] == 2
+    assert 'redes' not in by_term_art
+    assert 'maquina' not in by_term_art
+    for stop in ('analise', 'estudo', 'relato', 'pesquisa', 'proposta'):
+        assert stop not in by_term_art
+
+    # 2) Sem source_type agrega artigos + marcas (todas as MVs)
     res_gp = client.get(
         f'/v2/metrics/terms?graduate_program_id={gp.graduate_program_id}'
         '&limit=10'
     )
     assert res_gp.status_code == HTTPStatus.OK, res_gp.text
     terms = {t['term']: t['frequency'] for t in res_gp.json()['data']}
-    assert terms['aprendizado'] == 2
+    assert terms['aprendizado'] == 3
     assert 'para' not in terms
     assert 'with' not in terms
     assert '2022' not in terms
     assert 'externo' not in terms
 
-    # Filtro por instituição + janela temporal exclui 2020 ("redes")
+    # 3) Filtro por instituição + janela temporal exclui 2020 ("complexas")
     res_inst = client.get(
         f'/v2/metrics/terms?institution_id={inst.id}'
-        '&year_start=2022&year_end=2023&limit=5'
+        '&year_start=2022&year_end=2023&limit=10'
     )
     assert res_inst.status_code == HTTPStatus.OK
     body_inst = res_inst.json()
     assert body_inst['meta']['cached'] is False
     terms_inst = {t['term']: t['frequency'] for t in body_inst['data']}
-    assert 'redes' not in terms_inst
-    assert terms_inst['aprendizado'] == 2
+    assert 'complexas' not in terms_inst
+    assert terms_inst['aprendizado'] == 3
 
-    # Segunda chamada vem do cache Redis
+    # 4) Segunda chamada vem do cache Redis
     res_cached = client.get(
         f'/v2/metrics/terms?institution_id={inst.id}'
-        '&year_start=2022&year_end=2023&limit=5'
+        '&year_start=2022&year_end=2023&limit=10'
     )
     assert res_cached.status_code == HTTPStatus.OK
     assert res_cached.json()['meta']['cached'] is True
@@ -99,14 +160,27 @@ async def test_metrics_terms_by_scope_stopwords_and_cache(
 
 @pytest.mark.asyncio
 async def test_metrics_terms_validation_errors(client):
-    unknown = client.get('/v2/metrics/terms?foo=bar')
+    no_scope = client.get('/v2/metrics/terms')
+    assert no_scope.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
+
+    unknown = client.get(
+        f'/v2/metrics/terms?institution_id={uuid.uuid4()}&foo=bar'
+    )
     assert unknown.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
     assert unknown.json()['error']['code'] == 'unknown_parameter'
 
-    bad_years = client.get('/v2/metrics/terms?year_start=2025&year_end=2020')
+    bad_years = client.get(
+        f'/v2/metrics/terms?institution_id={uuid.uuid4()}'
+        '&year_start=2025&year_end=2020'
+    )
     assert bad_years.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
 
     bad_limit = client.get(
         f'/v2/metrics/terms?institution_id={uuid.uuid4()}&limit=101'
     )
     assert bad_limit.status_code == HTTPStatus.UNPROCESSABLE_CONTENT
+
+    bad_source = client.get(
+        f'/v2/metrics/terms?institution_id={uuid.uuid4()}&source_type=poem'
+    )
+    assert bad_source.status_code == HTTPStatus.UNPROCESSABLE_CONTENT

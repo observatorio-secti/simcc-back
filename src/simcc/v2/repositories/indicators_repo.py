@@ -15,6 +15,7 @@ from sqlalchemy import (
     select,
     union_all,
 )
+from sqlalchemy.dialects.postgresql import aggregate_order_by
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from simcc.core.db.models.graduate_program import (
@@ -48,6 +49,10 @@ from simcc.v2.schemas.researcher import FacetResult
 
 # Palavras com até este tamanho ficam fora da nuvem de termos
 MIN_TERM_LENGTH = 3
+_TERM_CANDIDATE_FACTOR = 2
+_MAX_TERM_CANDIDATES = 200
+_MIN_PLURAL_SUFFIX_LEN = 5
+_MIN_S_PLURAL_LEN = 4
 
 # Tabela canônica de cada tipo de produção
 PRODUCTION_TABLES: dict[str, Table] = {
@@ -345,6 +350,67 @@ async def fetch_scholarship_facets(
 # =========================================================================
 
 
+def _singular_candidates(term: str) -> tuple[str, ...]:
+    """Possíveis formas no singular (PT/EN) de um termo sem acento."""
+    candidates: list[str] = []
+    if term.endswith('oes') and len(term) > _MIN_PLURAL_SUFFIX_LEN:
+        candidates.append(f'{term[:-3]}ao')
+    if term.endswith('ais') and len(term) > _MIN_PLURAL_SUFFIX_LEN:
+        candidates.append(f'{term[:-3]}al')
+    if term.endswith('eis') and len(term) > _MIN_PLURAL_SUFFIX_LEN:
+        candidates.append(f'{term[:-3]}el')
+    if term.endswith('ois') and len(term) > _MIN_PLURAL_SUFFIX_LEN:
+        candidates.append(f'{term[:-3]}ol')
+    if term.endswith('es') and len(term) > _MIN_PLURAL_SUFFIX_LEN:
+        candidates.append(term[:-2])
+    if (
+        term.endswith('s')
+        and not term.endswith('ss')
+        and len(term) > _MIN_S_PLURAL_LEN
+    ):
+        candidates.append(term[:-1])
+    return tuple(candidates)
+
+
+def _fold_plurals(rows, limit: int) -> list[Term]:
+    """Agrupa pares singular/plural nos candidatos sem custo SQL.
+
+    Só agrupa quando a forma no singular também aparece nos candidatos,
+    preservando palavras sempre no plural (ex.: dados, campus).
+    """
+    by_term: dict[str, tuple[str, int, int]] = {}
+    for row in rows:
+        term = str(row['term'])
+        label = str(row['label'])
+        freq = int(row['n'])
+        by_term[term] = (label, freq, freq)
+
+    merged: dict[str, tuple[str, int, int]] = {}
+    for term, (label, freq, best_freq) in by_term.items():
+        target = term
+        for cand in _singular_candidates(term):
+            if cand in by_term:
+                target = cand
+                break
+        if target in merged:
+            cur_label, cur_total, cur_best = merged[target]
+            new_total = cur_total + freq
+            if best_freq > cur_best or (
+                best_freq == cur_best and label < cur_label
+            ):
+                merged[target] = (label, new_total, best_freq)
+            else:
+                merged[target] = (cur_label, new_total, cur_best)
+        else:
+            merged[target] = (label, freq, best_freq)
+
+    ordered = sorted(merged.items(), key=lambda item: (-item[1][1], item[0]))
+    return [
+        Term(term=term, label=label, frequency=total)
+        for term, (label, total, _) in ordered[:limit]
+    ]
+
+
 async def fetch_terms(
     session: AsyncSession,
     filters: TermsFilter,
@@ -353,7 +419,9 @@ async def fetch_terms(
     """Palavras mais frequentes nos títulos das produções do escopo.
 
     Cada obra canônica conta uma vez por palavra. Palavras com até 3 letras
-    e stopwords ficam de fora (mesma regra da V1).
+    e stopwords (incluindo stopwords acadêmicas) ficam de fora. Devolve
+    `label` com a grafia acentuada mais frequente em uma única passada de
+    `to_tsvector`.
     """
     prod_filters = ProductionBaseFilter(
         institution_id=filters.institution_id,
@@ -363,36 +431,67 @@ async def fetch_terms(
         year_end=filters.year_end,
         collection=filters.collection,
     )
-    titles = union_all(*(
+    selected_tables = (
+        [PRODUCTION_TABLES[k] for k in dict.fromkeys(filters.source_type)]
+        if filters.source_type
+        else list(PRODUCTION_TABLES.values())
+    )
+    title_queries = [
         select(table.c.title.label('title')).where(
             table.c.title.isnot(None),
             *build_production_conditions(table, prod_filters),
         )
-        for table in PRODUCTION_TABLES.values()
-    )).subquery()
-    lexemes = select(
+        for table in selected_tables
+    ]
+    titles = (
+        title_queries[0].subquery()
+        if len(title_queries) == 1
+        else union_all(*title_queries).subquery()
+    )
+    raw_tokens = select(
         func.unnest(
             func.tsvector_to_array(
                 func.to_tsvector(
                     literal_column("'simple'::regconfig"),
-                    func.unaccent(func.lower(titles.c.title)),
+                    func.lower(titles.c.title),
                 )
             )
-        ).label('lexeme')
+        ).label('raw_tok')
     ).subquery()
-    stmt = (
-        select(lexemes.c.lexeme, func.count().label('n'))
-        .where(
-            func.char_length(lexemes.c.lexeme) > MIN_TERM_LENGTH,
-            lexemes.c.lexeme.notin_(list(STOPWORDS)),
-            ~lexemes.c.lexeme.op('~')(r'^\d+$'),
+    raw_counts = (
+        select(
+            func.unaccent(raw_tokens.c.raw_tok).label('term'),
+            raw_tokens.c.raw_tok.label('label'),
+            func.count().label('n'),
         )
-        .group_by(lexemes.c.lexeme)
-        .order_by(func.count().desc(), lexemes.c.lexeme)
-        .limit(limit)
+        .where(
+            func.char_length(raw_tokens.c.raw_tok) > MIN_TERM_LENGTH,
+            ~raw_tokens.c.raw_tok.op('~')(r'^\d+$'),
+        )
+        .group_by(
+            func.unaccent(raw_tokens.c.raw_tok),
+            raw_tokens.c.raw_tok,
+        )
+        .subquery()
+    )
+    total_freq = func.sum(raw_counts.c.n).label('n')
+    best_label = func.array_agg(
+        aggregate_order_by(
+            raw_counts.c.label,
+            raw_counts.c.n.desc(),
+            raw_counts.c.label.asc(),
+        )
+    )[1].label('label')
+    candidate_limit = min(limit * _TERM_CANDIDATE_FACTOR, _MAX_TERM_CANDIDATES)
+    stmt = (
+        select(raw_counts.c.term, best_label, total_freq)
+        .where(raw_counts.c.term.notin_(list(STOPWORDS)))
+        .group_by(raw_counts.c.term)
+        .order_by(total_freq.desc(), raw_counts.c.term)
+        .limit(candidate_limit)
     )
     rows = (await session.execute(stmt)).mappings().all()
-    return [Term(term=row['lexeme'], frequency=row['n']) for row in rows]
+    return _fold_plurals(rows, limit)
 
 
 async def fetch_researcher_terms(

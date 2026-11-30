@@ -14,6 +14,7 @@ from sqlalchemy import (
     literal,
     literal_column,
     null,
+    or_,
     select,
     union_all,
 )
@@ -48,7 +49,12 @@ from simcc.v2.schemas.city import CityRef
 from simcc.v2.schemas.filters import ResearcherFilter
 from simcc.v2.schemas.institution import InstitutionRef
 from simcc.v2.schemas.kinds import from_db
-from simcc.v2.schemas.params import PaginationParams, SortParams
+from simcc.v2.schemas.params import (
+    QUALIS_SORT_KEYS,
+    QUALIS_SORTS,
+    PaginationParams,
+    SortParams,
+)
 from simcc.v2.schemas.qualis import qualis_key_from_db
 from simcc.v2.schemas.researcher import (
     MV_COUNT_FIELDS,
@@ -120,19 +126,91 @@ def _matches_score(
     return stmt, func.coalesce(docs.c.n, 0)
 
 
+def _qualis_sort_score(
+    stmt: Select,
+    sort_by: str,
+    filters: ResearcherFilter,
+) -> tuple[Select, ColumnElement]:
+    """Agrega artigos canônicos (total, citações ou estrato Qualis) por
+    pesquisador para ordenação paginada, com pushdown dos índices GIN."""
+    a = mv_canonical_articles
+    conds: list[ColumnElement[bool]] = []
+    if filters.institution_id:
+        conds.append(
+            a.c.institution_ids.op('&&')(
+                cast(filters.institution_id, ARRAY(PG_UUID(as_uuid=True)))
+            )
+        )
+    if filters.graduate_program_id:
+        conds.append(
+            a.c.graduate_program_ids.op('&&')(
+                cast(
+                    filters.graduate_program_id,
+                    ARRAY(PG_UUID(as_uuid=True)),
+                )
+            )
+        )
+    if filters.researcher_id:
+        conds.append(
+            a.c.researcher_ids.op('&&')(
+                cast(filters.researcher_id, ARRAY(PG_UUID(as_uuid=True)))
+            )
+        )
+    if filters.year_start is not None:
+        conds.append(a.c.year >= filters.year_start)
+    if filters.year_end is not None:
+        conds.append(a.c.year <= filters.year_end)
+
+    target_qualis = QUALIS_SORT_KEYS.get(sort_by)
+    if target_qualis is not None:
+        normalized = func.upper(func.nullif(func.trim(a.c.qualis), ''))
+        if target_qualis == 'not_rated':
+            conds.append(or_(normalized.is_(None), normalized == 'SQ'))
+        elif target_qualis == 'not_applicable':
+            conds.append(normalized == 'NP')
+        else:
+            conds.append(normalized == target_qualis)
+
+    unnested_stmt = select(
+        func.unnest(a.c.researcher_ids).label('researcher_id'),
+        a.c.citations_count,
+    )
+    if conds:
+        unnested_stmt = unnested_stmt.where(*conds)
+    unnested = unnested_stmt.subquery('qualis_sort_articles')
+
+    metric_expr = (
+        func.coalesce(func.sum(unnested.c.citations_count), 0)
+        if sort_by == 'citations'
+        else func.count()
+    )
+    agg = (
+        select(
+            unnested.c.researcher_id,
+            metric_expr.label('metric'),
+        )
+        .group_by(unnested.c.researcher_id)
+        .subquery('qualis_sort_agg')
+    )
+    stmt = stmt.outerjoin(agg, agg.c.researcher_id == r.c.researcher_id)
+    return stmt, func.coalesce(agg.c.metric, 0)
+
+
 def _apply_sorting(
     stmt: Select,
     sort: SortParams,
     filters: ResearcherFilter,
 ) -> Select:
-    """Aplica ordenação determinística, por relevância ou por evidências.
-    Empates de pontuação são desfeitos por nome e id."""
+    """Aplica ordenação determinística, por relevância, evidências ou
+    métricas de artigos/Qualis. Empates são desfeitos por nome e id."""
     tsq = search_tsquery(filters)
     score = None
     if sort.sort_by == 'relevance' and tsq is not None:
         stmt, score = _relevance_score(stmt, filters, tsq)
     elif sort.sort_by == 'matches' and tsq is not None:
         stmt, score = _matches_score(stmt, filters)
+    elif sort.sort_by in QUALIS_SORTS:
+        stmt, score = _qualis_sort_score(stmt, sort.sort_by, filters)
     if score is not None:
         direction = score.desc() if sort.sort_order == 'desc' else score.asc()
         return stmt.order_by(

@@ -115,9 +115,9 @@ Precisam ser publicadas junto com a versão do front que as consome.
 
 ### Acréscimos (não quebram)
 
-- `GET /v2/researcher?include=qualis_counts`: adiciona `qualis_counts` (`by_qualis`, `total`, `citations`) em cada item de `data`, calculado sobre `mv_canonical_articles` para a página corrente (respeitando `year_start` e `year_end` quando informados, sem a limitação de `per_page <= 50` de `include=matches`). Valores sem estrato (`SQ`, `null`, vazio) são consolidados em `not_rated` para garantir `sum(by_qualis) == total`.
-- `GET /v2/metrics/terms`: palavras mais frequentes nos títulos das produções agregadas por escopo (`institution_id`, `graduate_program_id`, `researcher_id`, `year_start`, `year_end`, `collection`, `limit`), já sem stopwords (`STOPWORDS`) e com cache Redis (`SearchCacheDep`).
+- `GET /v2/researcher?include=qualis_counts`: adiciona `qualis_counts` (`by_qualis`, `total`, `citations`) em cada item de `data`, calculado sobre `mv_canonical_articles` para a página corrente (respeitando `year_start` e `year_end` quando informados, sem a limitação de `per_page <= 50` de `include=matches`). Valores sem estrato (`SQ`, `null`, vazio) são consolidados em `not_rated` para garantir `sum(by_qualis) == total`. Aceita ordenação paginada via `sort_by` em `articles`, `citations` e `qualis_a1`..`qualis_c`, `qualis_not_rated`, `qualis_not_applicable` (padrão `desc`).
+- `GET /v2/metrics/terms`: palavras mais frequentes nos títulos das produções agregadas por escopo (`institution_id`, `graduate_program_id`, `researcher_id` — ao menos um obrigatório; `source_type` opcional para filtrar tipos de produção como `article`, agregando todos os 12 tipos canônicos quando omitido; `year_start`, `year_end`, `collection`, `limit`), sem stopwords (incluindo stopwords acadêmicas versionadas em código), com agrupamento singular/plural e `label` com a grafia acentuada mais frequente, usando cache Redis (`SearchCacheDep`). O campo `label` também passa a ser retornado em `GET /v2/researcher/{researcher_id}/terms`.
 
 ### Operação
 
-- Cache de busca: `SCHEMA_VERSION = 6`.
+- Cache de busca: `SCHEMA_VERSION = 7`.
