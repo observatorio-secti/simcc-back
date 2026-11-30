@@ -360,17 +360,16 @@ async def list_institution_data_by_researcher_ids(
         return []
 
     query = """
-        SELECT
-            r.id,
+        SELECT DISTINCT ON (ri.researcher_id)
+            ri.researcher_id AS id,
             ri.identity_territory,
             ri.workload,
             ri.city_id,
             c.name AS city_name
-        FROM researcher r
-        LEFT JOIN researcher_institution ri ON ri.researcher_id = r.id
-            AND ri.institution_id = r.institution_id
+        FROM researcher_institution ri
         LEFT JOIN city c ON c.id = ri.city_id
-        WHERE r.id = ANY(:researcher_ids);
+        WHERE ri.researcher_id = ANY(:researcher_ids)
+        ORDER BY ri.researcher_id, ri.institution_id;
     """
     result = await session.execute(
         text(query),

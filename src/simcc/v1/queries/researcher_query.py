@@ -50,6 +50,7 @@ class ResearcherSearchQuery(BaseQuery):
                 FROM researcher_institution ri
                 JOIN institution i ON i.id = ri.institution_id
                 WHERE ri.researcher_id = r.id
+                ORDER BY ri.institution_id
                 LIMIT 1
             ) i ON TRUE""",
             'researcher_production': 'LEFT JOIN researcher_production rp ON rp.researcher_id = r.id',
@@ -630,6 +631,7 @@ class OutstandingResearchersQuery(BaseQuery):
                         FROM researcher_institution ri
                         JOIN institution i ON i.id = ri.institution_id
                         WHERE ri.researcher_id = r.id
+                        ORDER BY ri.institution_id
                         LIMIT 1
                     ) i ON TRUE
                     LEFT JOIN researcher_production rp

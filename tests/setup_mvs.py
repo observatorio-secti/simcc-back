@@ -362,10 +362,10 @@ SETUP_MVS_STATEMENTS = [
     CREATE MATERIALIZED VIEW IF NOT EXISTS mv_canonical_articles AS
     WITH deduplicated AS (
         SELECT
-            (ARRAY_AGG(bp.id))[1] AS canonical_id,
-            ARRAY_AGG(bp.id) AS production_ids,
+            (ARRAY_AGG(bp.id ORDER BY bp.id))[1] AS canonical_id,
+            ARRAY_AGG(DISTINCT bp.id) AS production_ids,
             ARRAY_AGG(DISTINCT bp.researcher_id) AS researcher_ids,
-            ARRAY_AGG(DISTINCT r.institution_id) FILTER (WHERE r.institution_id IS NOT NULL) AS institution_ids,
+            ARRAY_AGG(DISTINCT ri.institution_id) FILTER (WHERE ri.institution_id IS NOT NULL) AS institution_ids,
             ARRAY_AGG(DISTINCT gpr.graduate_program_id) FILTER (WHERE gpr.graduate_program_id IS NOT NULL) AS graduate_program_ids,
             ARRAY_AGG(DISTINCT c.slug) FILTER (WHERE c.slug IS NOT NULL) AS collection_slugs,
             jsonb_agg(DISTINCT jsonb_build_object(
@@ -390,6 +390,7 @@ SETUP_MVS_STATEMENTS = [
         FROM bibliographic_production bp
         JOIN bibliographic_production_article bpa ON bpa.bibliographic_production_id = bp.id
         LEFT JOIN researcher r ON r.id = bp.researcher_id
+        LEFT JOIN researcher_institution ri ON ri.researcher_id = bp.researcher_id
         LEFT JOIN graduate_program_researcher gpr ON gpr.researcher_id = bp.researcher_id
         LEFT JOIN openalex_article oa ON oa.article_id = bp.id
         LEFT JOIN researcher_collection rc ON rc.researcher_id = bp.researcher_id
@@ -481,10 +482,10 @@ SETUP_MVS_STATEMENTS = [
     CREATE MATERIALIZED VIEW IF NOT EXISTS mv_canonical_books AS
     WITH deduplicated AS (
         SELECT
-            (ARRAY_AGG(bp.id))[1] AS canonical_id,
-            ARRAY_AGG(bp.id) AS production_ids,
+            (ARRAY_AGG(bp.id ORDER BY bp.id))[1] AS canonical_id,
+            ARRAY_AGG(DISTINCT bp.id) AS production_ids,
             ARRAY_AGG(DISTINCT bp.researcher_id) AS researcher_ids,
-            ARRAY_AGG(DISTINCT r.institution_id) FILTER (WHERE r.institution_id IS NOT NULL) AS institution_ids,
+            ARRAY_AGG(DISTINCT ri.institution_id) FILTER (WHERE ri.institution_id IS NOT NULL) AS institution_ids,
             ARRAY_AGG(DISTINCT gpr.graduate_program_id) FILTER (WHERE gpr.graduate_program_id IS NOT NULL) AS graduate_program_ids,
             ARRAY_AGG(DISTINCT c.slug) FILTER (WHERE c.slug IS NOT NULL) AS collection_slugs,
             jsonb_agg(DISTINCT jsonb_build_object('id', r.id, 'name', r.name, 'lattes_id', r.lattes_id)) FILTER (WHERE r.id IS NOT NULL) AS platform_authors,
@@ -498,6 +499,7 @@ SETUP_MVS_STATEMENTS = [
         FROM bibliographic_production bp
         JOIN bibliographic_production_book bpb ON bpb.bibliographic_production_id = bp.id
         LEFT JOIN researcher r ON r.id = bp.researcher_id
+        LEFT JOIN researcher_institution ri ON ri.researcher_id = bp.researcher_id
         LEFT JOIN graduate_program_researcher gpr ON gpr.researcher_id = bp.researcher_id
         LEFT JOIN researcher_collection rc ON rc.researcher_id = bp.researcher_id
         LEFT JOIN collection c ON c.id = rc.collection_id
@@ -570,10 +572,10 @@ SETUP_MVS_STATEMENTS = [
     CREATE MATERIALIZED VIEW IF NOT EXISTS mv_canonical_book_chapters AS
     WITH deduplicated AS (
         SELECT
-            (ARRAY_AGG(bp.id))[1] AS canonical_id,
-            ARRAY_AGG(bp.id) AS production_ids,
+            (ARRAY_AGG(bp.id ORDER BY bp.id))[1] AS canonical_id,
+            ARRAY_AGG(DISTINCT bp.id) AS production_ids,
             ARRAY_AGG(DISTINCT bp.researcher_id) AS researcher_ids,
-            ARRAY_AGG(DISTINCT r.institution_id) FILTER (WHERE r.institution_id IS NOT NULL) AS institution_ids,
+            ARRAY_AGG(DISTINCT ri.institution_id) FILTER (WHERE ri.institution_id IS NOT NULL) AS institution_ids,
             ARRAY_AGG(DISTINCT gpr.graduate_program_id) FILTER (WHERE gpr.graduate_program_id IS NOT NULL) AS graduate_program_ids,
             ARRAY_AGG(DISTINCT c.slug) FILTER (WHERE c.slug IS NOT NULL) AS collection_slugs,
             jsonb_agg(DISTINCT jsonb_build_object('id', r.id, 'name', r.name, 'lattes_id', r.lattes_id)) FILTER (WHERE r.id IS NOT NULL) AS platform_authors,
@@ -590,6 +592,7 @@ SETUP_MVS_STATEMENTS = [
         FROM bibliographic_production bp
         JOIN bibliographic_production_book_chapter bpc ON bpc.bibliographic_production_id = bp.id
         LEFT JOIN researcher r ON r.id = bp.researcher_id
+        LEFT JOIN researcher_institution ri ON ri.researcher_id = bp.researcher_id
         LEFT JOIN graduate_program_researcher gpr ON gpr.researcher_id = bp.researcher_id
         LEFT JOIN researcher_collection rc ON rc.researcher_id = bp.researcher_id
         LEFT JOIN collection c ON c.id = rc.collection_id
@@ -666,10 +669,10 @@ SETUP_MVS_STATEMENTS = [
     CREATE MATERIALIZED VIEW IF NOT EXISTS mv_canonical_software AS
     WITH deduplicated AS (
         SELECT
-            (ARRAY_AGG(sw.id))[1] AS canonical_id,
-            ARRAY_AGG(sw.id) AS production_ids,
+            (ARRAY_AGG(sw.id ORDER BY sw.id))[1] AS canonical_id,
+            ARRAY_AGG(DISTINCT sw.id) AS production_ids,
             ARRAY_AGG(DISTINCT sw.researcher_id) AS researcher_ids,
-            ARRAY_AGG(DISTINCT r.institution_id) FILTER (WHERE r.institution_id IS NOT NULL) AS institution_ids,
+            ARRAY_AGG(DISTINCT ri.institution_id) FILTER (WHERE ri.institution_id IS NOT NULL) AS institution_ids,
             ARRAY_AGG(DISTINCT gpr.graduate_program_id) FILTER (WHERE gpr.graduate_program_id IS NOT NULL) AS graduate_program_ids,
             ARRAY_AGG(DISTINCT c.slug) FILTER (WHERE c.slug IS NOT NULL) AS collection_slugs,
             jsonb_agg(DISTINCT jsonb_build_object('id', r.id, 'name', r.name, 'lattes_id', r.lattes_id)) FILTER (WHERE r.id IS NOT NULL) AS platform_authors,
@@ -682,6 +685,7 @@ SETUP_MVS_STATEMENTS = [
             MAX(sw.financing_institutionc) AS financing
         FROM software sw
         LEFT JOIN researcher r ON r.id = sw.researcher_id
+        LEFT JOIN researcher_institution ri ON ri.researcher_id = sw.researcher_id
         LEFT JOIN graduate_program_researcher gpr ON gpr.researcher_id = sw.researcher_id
         LEFT JOIN researcher_collection rc ON rc.researcher_id = sw.researcher_id
         LEFT JOIN collection c ON c.id = rc.collection_id
@@ -752,10 +756,10 @@ SETUP_MVS_STATEMENTS = [
     CREATE MATERIALIZED VIEW IF NOT EXISTS mv_canonical_patents AS
     WITH deduplicated AS (
         SELECT
-            (ARRAY_AGG(p.id))[1] AS canonical_id,
-            ARRAY_AGG(p.id) AS production_ids,
+            (ARRAY_AGG(p.id ORDER BY p.id))[1] AS canonical_id,
+            ARRAY_AGG(DISTINCT p.id) AS production_ids,
             ARRAY_AGG(DISTINCT p.researcher_id) AS researcher_ids,
-            ARRAY_AGG(DISTINCT r.institution_id) FILTER (WHERE r.institution_id IS NOT NULL) AS institution_ids,
+            ARRAY_AGG(DISTINCT ri.institution_id) FILTER (WHERE ri.institution_id IS NOT NULL) AS institution_ids,
             ARRAY_AGG(DISTINCT gpr.graduate_program_id) FILTER (WHERE gpr.graduate_program_id IS NOT NULL) AS graduate_program_ids,
             ARRAY_AGG(DISTINCT c.slug) FILTER (WHERE c.slug IS NOT NULL) AS collection_slugs,
             jsonb_agg(DISTINCT jsonb_build_object('id', r.id, 'name', r.name, 'lattes_id', r.lattes_id)) FILTER (WHERE r.id IS NOT NULL) AS platform_authors,
@@ -768,6 +772,7 @@ SETUP_MVS_STATEMENTS = [
             MAX(p.details) AS details
         FROM patent p
         LEFT JOIN researcher r ON r.id = p.researcher_id
+        LEFT JOIN researcher_institution ri ON ri.researcher_id = p.researcher_id
         LEFT JOIN graduate_program_researcher gpr ON gpr.researcher_id = p.researcher_id
         LEFT JOIN researcher_collection rc ON rc.researcher_id = p.researcher_id
         LEFT JOIN collection c ON c.id = rc.collection_id
@@ -837,10 +842,10 @@ SETUP_MVS_STATEMENTS = [
     CREATE MATERIALIZED VIEW IF NOT EXISTS mv_canonical_events AS
     WITH deduplicated AS (
         SELECT
-            (ARRAY_AGG(pe.id))[1] AS canonical_id,
-            ARRAY_AGG(pe.id) AS production_ids,
+            (ARRAY_AGG(pe.id ORDER BY pe.id))[1] AS canonical_id,
+            ARRAY_AGG(DISTINCT pe.id) AS production_ids,
             ARRAY_AGG(DISTINCT pe.researcher_id) AS researcher_ids,
-            ARRAY_AGG(DISTINCT r.institution_id) FILTER (WHERE r.institution_id IS NOT NULL) AS institution_ids,
+            ARRAY_AGG(DISTINCT ri.institution_id) FILTER (WHERE ri.institution_id IS NOT NULL) AS institution_ids,
             ARRAY_AGG(DISTINCT gpr.graduate_program_id) FILTER (WHERE gpr.graduate_program_id IS NOT NULL) AS graduate_program_ids,
             ARRAY_AGG(DISTINCT c.slug) FILTER (WHERE c.slug IS NOT NULL) AS collection_slugs,
             jsonb_agg(DISTINCT jsonb_build_object('id', r.id, 'name', r.name, 'lattes_id', r.lattes_id)) FILTER (WHERE r.id IS NOT NULL) AS platform_authors,
@@ -852,6 +857,7 @@ SETUP_MVS_STATEMENTS = [
             MAX(pe.form_participation) AS form_participation
         FROM participation_events pe
         LEFT JOIN researcher r ON r.id = pe.researcher_id
+        LEFT JOIN researcher_institution ri ON ri.researcher_id = pe.researcher_id
         LEFT JOIN graduate_program_researcher gpr ON gpr.researcher_id = pe.researcher_id
         LEFT JOIN researcher_collection rc ON rc.researcher_id = pe.researcher_id
         LEFT JOIN collection c ON c.id = rc.collection_id
@@ -921,7 +927,7 @@ SETUP_MVS_STATEMENTS = [
             (ARRAY_AGG(rp.id ORDER BY rp.id))[1] AS canonical_id,
             ARRAY_AGG(DISTINCT rp.id) AS production_ids,
             ARRAY_AGG(DISTINCT rp.researcher_id) AS researcher_ids,
-            ARRAY_AGG(DISTINCT r.institution_id) FILTER (WHERE r.institution_id IS NOT NULL) AS institution_ids,
+            ARRAY_AGG(DISTINCT ri.institution_id) FILTER (WHERE ri.institution_id IS NOT NULL) AS institution_ids,
             ARRAY_AGG(DISTINCT gpr.graduate_program_id) FILTER (WHERE gpr.graduate_program_id IS NOT NULL) AS graduate_program_ids,
             ARRAY_AGG(DISTINCT c.slug) FILTER (WHERE c.slug IS NOT NULL) AS collection_slugs,
             jsonb_agg(DISTINCT jsonb_build_object(
@@ -943,6 +949,7 @@ SETUP_MVS_STATEMENTS = [
             MAX(rp.number_phd) AS number_phd
         FROM research_project rp
         LEFT JOIN researcher r ON r.id = rp.researcher_id
+        LEFT JOIN researcher_institution ri ON ri.researcher_id = rp.researcher_id
         LEFT JOIN graduate_program_researcher gpr ON gpr.researcher_id = rp.researcher_id
         LEFT JOIN researcher_collection rc ON rc.researcher_id = rp.researcher_id
         LEFT JOIN collection c ON c.id = rc.collection_id
@@ -1052,7 +1059,7 @@ SETUP_MVS_STATEMENTS = [
             (ARRAY_AGG(p.id ORDER BY p.id))[1] AS canonical_id,
             ARRAY_AGG(DISTINCT p.id) AS production_ids,
             ARRAY_AGG(DISTINCT p.researcher_id) AS researcher_ids,
-            ARRAY_AGG(DISTINCT r.institution_id) FILTER (WHERE r.institution_id IS NOT NULL) AS institution_ids,
+            ARRAY_AGG(DISTINCT ri.institution_id) FILTER (WHERE ri.institution_id IS NOT NULL) AS institution_ids,
             ARRAY_AGG(DISTINCT gpr.graduate_program_id) FILTER (WHERE gpr.graduate_program_id IS NOT NULL) AS graduate_program_ids,
             ARRAY_AGG(DISTINCT c.slug) FILTER (WHERE c.slug IS NOT NULL) AS collection_slugs,
             jsonb_agg(DISTINCT jsonb_build_object('id', r.id, 'name', r.name, 'lattes_id', r.lattes_id)) FILTER (WHERE r.id IS NOT NULL) AS platform_authors,
@@ -1062,6 +1069,7 @@ SETUP_MVS_STATEMENTS = [
             MAX(p.goal) AS goal
         FROM brand p
         LEFT JOIN researcher r ON r.id = p.researcher_id
+        LEFT JOIN researcher_institution ri ON ri.researcher_id = p.researcher_id
         LEFT JOIN graduate_program_researcher gpr ON gpr.researcher_id = p.researcher_id
         LEFT JOIN researcher_collection rc ON rc.researcher_id = p.researcher_id
         LEFT JOIN collection c ON c.id = rc.collection_id
@@ -1097,7 +1105,7 @@ SETUP_MVS_STATEMENTS = [
             (ARRAY_AGG(p.id ORDER BY p.id))[1] AS canonical_id,
             ARRAY_AGG(DISTINCT p.id) AS production_ids,
             ARRAY_AGG(DISTINCT p.researcher_id) AS researcher_ids,
-            ARRAY_AGG(DISTINCT r.institution_id) FILTER (WHERE r.institution_id IS NOT NULL) AS institution_ids,
+            ARRAY_AGG(DISTINCT ri.institution_id) FILTER (WHERE ri.institution_id IS NOT NULL) AS institution_ids,
             ARRAY_AGG(DISTINCT gpr.graduate_program_id) FILTER (WHERE gpr.graduate_program_id IS NOT NULL) AS graduate_program_ids,
             ARRAY_AGG(DISTINCT c.slug) FILTER (WHERE c.slug IS NOT NULL) AS collection_slugs,
             jsonb_agg(DISTINCT jsonb_build_object('id', r.id, 'name', r.name, 'lattes_id', r.lattes_id)) FILTER (WHERE r.id IS NOT NULL) AS platform_authors,
@@ -1109,6 +1117,7 @@ SETUP_MVS_STATEMENTS = [
             MAX(p.oriented) AS oriented
         FROM guidance p
         LEFT JOIN researcher r ON r.id = p.researcher_id
+        LEFT JOIN researcher_institution ri ON ri.researcher_id = p.researcher_id
         LEFT JOIN graduate_program_researcher gpr ON gpr.researcher_id = p.researcher_id
         LEFT JOIN researcher_collection rc ON rc.researcher_id = p.researcher_id
         LEFT JOIN collection c ON c.id = rc.collection_id
@@ -1146,7 +1155,7 @@ SETUP_MVS_STATEMENTS = [
             (ARRAY_AGG(p.id ORDER BY p.id))[1] AS canonical_id,
             ARRAY_AGG(DISTINCT p.id) AS production_ids,
             ARRAY_AGG(DISTINCT p.researcher_id) AS researcher_ids,
-            ARRAY_AGG(DISTINCT r.institution_id) FILTER (WHERE r.institution_id IS NOT NULL) AS institution_ids,
+            ARRAY_AGG(DISTINCT ri.institution_id) FILTER (WHERE ri.institution_id IS NOT NULL) AS institution_ids,
             ARRAY_AGG(DISTINCT gpr.graduate_program_id) FILTER (WHERE gpr.graduate_program_id IS NOT NULL) AS graduate_program_ids,
             ARRAY_AGG(DISTINCT c.slug) FILTER (WHERE c.slug IS NOT NULL) AS collection_slugs,
             jsonb_agg(DISTINCT jsonb_build_object('id', r.id, 'name', r.name, 'lattes_id', r.lattes_id)) FILTER (WHERE r.id IS NOT NULL) AS platform_authors,
@@ -1156,6 +1165,7 @@ SETUP_MVS_STATEMENTS = [
             MAX(p.financing_institutionc) AS financing
         FROM research_report p
         LEFT JOIN researcher r ON r.id = p.researcher_id
+        LEFT JOIN researcher_institution ri ON ri.researcher_id = p.researcher_id
         LEFT JOIN graduate_program_researcher gpr ON gpr.researcher_id = p.researcher_id
         LEFT JOIN researcher_collection rc ON rc.researcher_id = p.researcher_id
         LEFT JOIN collection c ON c.id = rc.collection_id
@@ -1191,7 +1201,7 @@ SETUP_MVS_STATEMENTS = [
             (ARRAY_AGG(bp.id ORDER BY bp.id))[1] AS canonical_id,
             ARRAY_AGG(DISTINCT bp.id) AS production_ids,
             ARRAY_AGG(DISTINCT bp.researcher_id) AS researcher_ids,
-            ARRAY_AGG(DISTINCT r.institution_id) FILTER (WHERE r.institution_id IS NOT NULL) AS institution_ids,
+            ARRAY_AGG(DISTINCT ri.institution_id) FILTER (WHERE ri.institution_id IS NOT NULL) AS institution_ids,
             ARRAY_AGG(DISTINCT gpr.graduate_program_id) FILTER (WHERE gpr.graduate_program_id IS NOT NULL) AS graduate_program_ids,
             ARRAY_AGG(DISTINCT c.slug) FILTER (WHERE c.slug IS NOT NULL) AS collection_slugs,
             jsonb_agg(DISTINCT jsonb_build_object('id', r.id, 'name', r.name, 'lattes_id', r.lattes_id)) FILTER (WHERE r.id IS NOT NULL) AS platform_authors,
@@ -1207,6 +1217,7 @@ SETUP_MVS_STATEMENTS = [
             MAX(bp.authors) AS all_authors_raw
         FROM bibliographic_production bp
         LEFT JOIN researcher r ON r.id = bp.researcher_id
+        LEFT JOIN researcher_institution ri ON ri.researcher_id = bp.researcher_id
         LEFT JOIN graduate_program_researcher gpr ON gpr.researcher_id = bp.researcher_id
         LEFT JOIN researcher_collection rc ON rc.researcher_id = bp.researcher_id
         LEFT JOIN collection c ON c.id = rc.collection_id
@@ -1249,7 +1260,7 @@ SETUP_MVS_STATEMENTS = [
             (ARRAY_AGG(bp.id ORDER BY bp.id))[1] AS canonical_id,
             ARRAY_AGG(DISTINCT bp.id) AS production_ids,
             ARRAY_AGG(DISTINCT bp.researcher_id) AS researcher_ids,
-            ARRAY_AGG(DISTINCT r.institution_id) FILTER (WHERE r.institution_id IS NOT NULL) AS institution_ids,
+            ARRAY_AGG(DISTINCT ri.institution_id) FILTER (WHERE ri.institution_id IS NOT NULL) AS institution_ids,
             ARRAY_AGG(DISTINCT gpr.graduate_program_id) FILTER (WHERE gpr.graduate_program_id IS NOT NULL) AS graduate_program_ids,
             ARRAY_AGG(DISTINCT c.slug) FILTER (WHERE c.slug IS NOT NULL) AS collection_slugs,
             jsonb_agg(DISTINCT jsonb_build_object('id', r.id, 'name', r.name, 'lattes_id', r.lattes_id)) FILTER (WHERE r.id IS NOT NULL) AS platform_authors,
@@ -1279,6 +1290,7 @@ SETUP_MVS_STATEMENTS = [
         FROM bibliographic_production bp
         LEFT JOIN bibliographic_production_work_in_event bpew ON bpew.bibliographic_production_id = bp.id
         LEFT JOIN researcher r ON r.id = bp.researcher_id
+        LEFT JOIN researcher_institution ri ON ri.researcher_id = bp.researcher_id
         LEFT JOIN graduate_program_researcher gpr ON gpr.researcher_id = bp.researcher_id
         LEFT JOIN researcher_collection rc ON rc.researcher_id = bp.researcher_id
         LEFT JOIN collection c ON c.id = rc.collection_id

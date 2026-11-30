@@ -228,11 +228,17 @@ class FatFomentQuery(BaseQuery):
     @override
     def build_sql(self) -> str:
         return """
-        SELECT r.id::TEXT AS researcher_id, r.institution_id::TEXT, modality_code::TEXT,
+        SELECT s.researcher_id::TEXT AS researcher_id, ri.institution_id::TEXT, modality_code::TEXT,
             modality_name::TEXT, category_level_code::TEXT, funding_program_name::TEXT,
             aid_quantity::TEXT, scholarship_quantity::TEXT
         FROM public.foment s
-            LEFT JOIN researcher r ON r.id = s.researcher_id
+        LEFT JOIN LATERAL (
+            SELECT ri.institution_id
+            FROM researcher_institution ri
+            WHERE ri.researcher_id = s.researcher_id
+            ORDER BY ri.institution_id
+            LIMIT 1
+        ) ri ON TRUE
         WHERE s.researcher_id IS NOT NULL;
         """
 
@@ -242,48 +248,72 @@ class FatProductionTecnicalYearNovoCsvDbQuery(BaseQuery):
     def build_sql(self) -> str:
         return """
         SELECT DISTINCT
-            title::TEXT, (development_year::int)::TEXT AS year, 'PATENTE'::TEXT AS type,
-            p.researcher_id::TEXT, c.id::TEXT AS city_id, r.institution_id::TEXT AS institution_id,
-            unaccent(LOWER(title))::TEXT AS sanitized_title, p.id::TEXT
-        FROM patent p, researcher r, researcher_production rp, city c
-        WHERE 1 = 1
-            AND r.id = p.researcher_id
-            AND rp.researcher_id = p.researcher_id
-            AND rp.city = c.name
+            p.title::TEXT, (p.development_year::int)::TEXT AS year, 'PATENTE'::TEXT AS type,
+            p.researcher_id::TEXT, c.id::TEXT AS city_id, ri.institution_id::TEXT AS institution_id,
+            unaccent(LOWER(p.title))::TEXT AS sanitized_title, p.id::TEXT
+        FROM patent p
+        JOIN researcher r ON r.id = p.researcher_id
+        JOIN researcher_production rp ON rp.researcher_id = p.researcher_id
+        JOIN city c ON rp.city = c.name
+        LEFT JOIN LATERAL (
+            SELECT ri.institution_id
+            FROM researcher_institution ri
+            WHERE ri.researcher_id = r.id
+            ORDER BY ri.institution_id
+            LIMIT 1
+        ) ri ON TRUE
 
         UNION
 
         SELECT DISTINCT
-            title::TEXT, s.year::TEXT AS year, 'SOFTWARE'::TEXT AS type, s.researcher_id::TEXT, c.id::TEXT,
-            r.institution_id::TEXT, unaccent(LOWER(title))::TEXT AS sanitized_title, s.id::TEXT
-        FROM software s, researcher r, researcher_production rp, city c
-        WHERE 1 = 1
-            AND r.id = s.researcher_id
-            AND rp.researcher_id = s.researcher_id
-            AND rp.city = c.name
+            s.title::TEXT, s.year::TEXT AS year, 'SOFTWARE'::TEXT AS type, s.researcher_id::TEXT, c.id::TEXT,
+            ri.institution_id::TEXT, unaccent(LOWER(s.title))::TEXT AS sanitized_title, s.id::TEXT
+        FROM software s
+        JOIN researcher r ON r.id = s.researcher_id
+        JOIN researcher_production rp ON rp.researcher_id = s.researcher_id
+        JOIN city c ON rp.city = c.name
+        LEFT JOIN LATERAL (
+            SELECT ri.institution_id
+            FROM researcher_institution ri
+            WHERE ri.researcher_id = r.id
+            ORDER BY ri.institution_id
+            LIMIT 1
+        ) ri ON TRUE
 
         UNION
 
         SELECT DISTINCT
-            title::TEXT, b.year::TEXT AS year, 'MARCA'::TEXT AS type, b.researcher_id::TEXT, c.id::TEXT,
-            r.institution_id::TEXT, unaccent(LOWER(title))::TEXT AS sanitized_title, b.id::TEXT
-        FROM brand b, researcher r, researcher_production rp, city c
-        WHERE 1 = 1
-            AND r.id = b.researcher_id
-            AND rp.researcher_id = b.researcher_id
-            AND rp.city = c.name
+            b.title::TEXT, b.year::TEXT AS year, 'MARCA'::TEXT AS type, b.researcher_id::TEXT, c.id::TEXT,
+            ri.institution_id::TEXT, unaccent(LOWER(b.title))::TEXT AS sanitized_title, b.id::TEXT
+        FROM brand b
+        JOIN researcher r ON r.id = b.researcher_id
+        JOIN researcher_production rp ON rp.researcher_id = b.researcher_id
+        JOIN city c ON rp.city = c.name
+        LEFT JOIN LATERAL (
+            SELECT ri.institution_id
+            FROM researcher_institution ri
+            WHERE ri.researcher_id = r.id
+            ORDER BY ri.institution_id
+            LIMIT 1
+        ) ri ON TRUE
 
         UNION
 
         SELECT DISTINCT
-            title::TEXT, b.year::TEXT AS year, 'RELATÓRIO TÉCNICO'::TEXT AS type, b.researcher_id::TEXT,
-            c.id::TEXT, r.institution_id::TEXT, unaccent(LOWER(title))::TEXT AS sanitized_title,
+            b.title::TEXT, b.year::TEXT AS year, 'RELATÓRIO TÉCNICO'::TEXT AS type, b.researcher_id::TEXT,
+            c.id::TEXT, ri.institution_id::TEXT, unaccent(LOWER(b.title))::TEXT AS sanitized_title,
             b.id::TEXT
-        FROM research_report b, researcher r, researcher_production rp, city c
-        WHERE 1 = 1
-            AND r.id = b.researcher_id
-            AND rp.researcher_id = b.researcher_id
-            AND rp.city = c.name;
+        FROM research_report b
+        JOIN researcher r ON r.id = b.researcher_id
+        JOIN researcher_production rp ON rp.researcher_id = b.researcher_id
+        JOIN city c ON rp.city = c.name
+        LEFT JOIN LATERAL (
+            SELECT ri.institution_id
+            FROM researcher_institution ri
+            WHERE ri.researcher_id = r.id
+            ORDER BY ri.institution_id
+            LIMIT 1
+        ) ri ON TRUE;
         """
 
 
@@ -320,6 +350,7 @@ LEFT JOIN LATERAL (
 	SELECT ri.institution_id
 	FROM researcher_institution ri
 	WHERE ri.researcher_id = r.id
+	ORDER BY ri.institution_id
 	LIMIT 1
 ) ri ON TRUE
 LEFT JOIN researcher_collection rc ON rc.researcher_id = r.id
@@ -378,22 +409,28 @@ class FatSimccBibliographicProductionQuery(BaseQuery):
     def build_sql(self) -> str:
         return """
         SELECT DISTINCT
-            title::TEXT, b.type::TEXT as tipo, b.researcher_id::TEXT, year::TEXT, i.id::TEXT AS institution_id,
+            b.title::TEXT, b.type::TEXT as tipo, b.researcher_id::TEXT, b.year::TEXT, i.id::TEXT AS institution_id,
             bar.qualis::TEXT, bar.periodical_magazine_name::TEXT, bar.jcr::TEXT, bar.jcr_link::TEXT,
             c.id::TEXT AS city_id, b.id::TEXT AS bibliographic_production_id,
-            unaccent(LOWER(title))::TEXT AS sanitized_title, b.id::TEXT
+            unaccent(LOWER(b.title))::TEXT AS sanitized_title, b.id::TEXT
         FROM bibliographic_production b
         LEFT JOIN bibliographic_production_article bar
-            ON b.id = bar.bibliographic_production_id, researcher r
-        LEFT JOIN  institution i
-            ON r.institution_id = i.id
+            ON b.id = bar.bibliographic_production_id
+        JOIN researcher r
+            ON r.id = b.researcher_id
+        LEFT JOIN LATERAL (
+            SELECT i.id
+            FROM researcher_institution ri
+            JOIN institution i ON i.id = ri.institution_id
+            WHERE ri.researcher_id = r.id
+            ORDER BY ri.institution_id
+            LIMIT 1
+        ) i ON TRUE
         LEFT JOIN city c
             ON r.city_id = c.id
-        WHERE 1 = 1
-            AND b.researcher_id IS NOT NULL
-            AND r.id =  b.researcher_id
+        WHERE b.researcher_id IS NOT NULL
         ORDER BY
-            YEAR desc;
+            year desc;
         """
 
 
@@ -432,18 +469,22 @@ class ArticleQualisYearInstitutionQuery(BaseQuery):
     def build_sql(self) -> str:
         return """
         SELECT DISTINCT
-            title::TEXT, bar.qualis::TEXT AS qualis, bar.jcr::TEXT AS jcr, year::TEXT AS year, i.acronym::TEXT as institution,
+            b.title::TEXT, bar.qualis::TEXT AS qualis, bar.jcr::TEXT AS jcr, b.year::TEXT AS year, i.acronym::TEXT as institution,
             rd.city::TEXT as city, bar.jcr_link::TEXT AS jcr_link
-        FROM bibliographic_production b, bibliographic_production_article bar,
-            periodical_magazine pm, researcher r, institution i,
-            researcher_address rd
-        WHERE 1 = 1
-            AND pm.id = bar.periodical_magazine_id
-            AND r.id =  b.researcher_id
-            AND r.institution_id = i.id
-            AND b.id = bar.bibliographic_production_id
-            AND rd.researcher_id = r.id
-        GROUP BY title, bar.qualis, bar.jcr, year, i.acronym, rd.city,
+        FROM bibliographic_production b
+        JOIN bibliographic_production_article bar ON b.id = bar.bibliographic_production_id
+        JOIN periodical_magazine pm ON pm.id = bar.periodical_magazine_id
+        JOIN researcher r ON r.id = b.researcher_id
+        JOIN researcher_address rd ON rd.researcher_id = r.id
+        JOIN LATERAL (
+            SELECT i.acronym
+            FROM researcher_institution ri
+            JOIN institution i ON i.id = ri.institution_id
+            WHERE ri.researcher_id = r.id
+            ORDER BY ri.institution_id
+            LIMIT 1
+        ) i ON TRUE
+        GROUP BY b.title, bar.qualis, bar.jcr, b.year, i.acronym, rd.city,
             bar.jcr_link
         ORDER BY qualis desc;
         """
@@ -468,19 +509,25 @@ class ArticleQualisYearQuery(BaseQuery):
     def build_sql(self) -> str:
         return """
         SELECT DISTINCT
-            title::TEXT, bar.qualis::TEXT, year::TEXT, r.id::TEXT AS researcher_id,
+            b.title::TEXT, bar.qualis::TEXT, b.year::TEXT, r.id::TEXT AS researcher_id,
             r.name::TEXT AS researcher, i.name::TEXT AS institution, c.name::TEXT AS city,
             pm.name::TEXT AS name_magazine, pm.issn::TEXT AS issn, bar.jcr::TEXT as jcr,
             bar.jcr_link::TEXT as jcr_link, b.type::TEXT as type
         FROM bibliographic_production b
-            LEFT JOIN (bibliographic_production_article bar
-                LEFT JOIN periodical_magazine pm
-                    ON pm.id = bar.periodical_magazine_id)
-                ON b.id = bar.bibliographic_production_id,
-            researcher r
-            LEFT JOIN institution i ON i.id = r.institution_id
-            LEFT JOIN city c ON c.id = r.city_id
-        WHERE r.id =  b.researcher_id;
+        LEFT JOIN (bibliographic_production_article bar
+            LEFT JOIN periodical_magazine pm
+                ON pm.id = bar.periodical_magazine_id)
+            ON b.id = bar.bibliographic_production_id
+        JOIN researcher r ON r.id = b.researcher_id
+        LEFT JOIN LATERAL (
+            SELECT i.name
+            FROM researcher_institution ri
+            JOIN institution i ON i.id = ri.institution_id
+            WHERE ri.researcher_id = r.id
+            ORDER BY ri.institution_id
+            LIMIT 1
+        ) i ON TRUE
+        LEFT JOIN city c ON c.id = r.city_id;
         """
 
 
@@ -489,12 +536,18 @@ class ProductionYearDistinctQuery(BaseQuery):
     def build_sql(self) -> str:
         return """
         SELECT DISTINCT
-            year::TEXT, title::TEXT, type::TEXT AS tipo, i.acronym::TEXT AS institution
-        FROM bibliographic_production AS b, institution i, researcher r
-        WHERE 1 = 1
-            AND r.id = b.researcher_id
-            AND r.institution_id = i.id
-        GROUP BY year, title, tipo, i.acronym;
+            b.year::TEXT, b.title::TEXT, b.type::TEXT AS tipo, i.acronym::TEXT AS institution
+        FROM bibliographic_production AS b
+        JOIN researcher r ON r.id = b.researcher_id
+        JOIN LATERAL (
+            SELECT i.acronym
+            FROM researcher_institution ri
+            JOIN institution i ON i.id = ri.institution_id
+            WHERE ri.researcher_id = r.id
+            ORDER BY ri.institution_id
+            LIMIT 1
+        ) i ON TRUE
+        GROUP BY b.year, b.title, tipo, i.acronym;
         """
 
 
@@ -510,7 +563,14 @@ class ProductionYearQuery(BaseQuery):
             i.name::TEXT AS institution
         FROM bibliographic_production AS b
         LEFT JOIN researcher r ON r.id = b.researcher_id
-        LEFT JOIN institution i ON i.id = r.institution_id
+        LEFT JOIN LATERAL (
+            SELECT i.name
+            FROM researcher_institution ri
+            JOIN institution i ON i.id = ri.institution_id
+            WHERE ri.researcher_id = r.id
+            ORDER BY ri.institution_id
+            LIMIT 1
+        ) i ON TRUE
         WHERE b.researcher_id IS NOT NULL
         GROUP BY b.title, b.type, b.researcher_id, b.year, i.name
         ORDER BY year, tipo DESC;

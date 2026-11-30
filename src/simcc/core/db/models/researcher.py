@@ -56,6 +56,8 @@ class Researcher:
     qtt_publications: Mapped[Optional[int]] = mapped_column(
         Integer, default=None
     )
+    # Instituição informada no currículo Lattes; vínculos oficiais do sistema
+    # usam a tabela N:N `researcher_institution`.
     institution_id: Mapped[Optional[UUID]] = mapped_column(
         ForeignKey('institution.id'),
         default=None,

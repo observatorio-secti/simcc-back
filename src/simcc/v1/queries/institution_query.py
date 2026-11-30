@@ -15,8 +15,8 @@ class InstitutionQuery(BaseQuery):
         # WIP - CRIAR UMA INSTITUTION_PRODUCTION PRA GUARDAR ESSES DADOS
         return f"""
             WITH researcher_count AS (
-            SELECT institution_id, COUNT(DISTINCT id) AS count_r
-            FROM researcher
+            SELECT institution_id, COUNT(DISTINCT researcher_id) AS count_r
+            FROM researcher_institution
             GROUP BY institution_id
             ),
             graduate_program_count AS (
@@ -45,10 +45,10 @@ class InstitutionQuery(BaseQuery):
             GROUP BY gp.institution_id
             ),
             foment_count AS (
-            SELECT r.institution_id, COUNT(*) AS count_foment
-            FROM researcher r
-            INNER JOIN foment f ON f.researcher_id = r.id
-            GROUP BY r.institution_id
+            SELECT ri.institution_id, COUNT(*) AS count_foment
+            FROM researcher_institution ri
+            INNER JOIN foment f ON f.researcher_id = ri.researcher_id
+            GROUP BY ri.institution_id
             ),
             group_leaders AS (
             SELECT id AS group_id, first_leader_id AS leader_id
@@ -62,10 +62,10 @@ class InstitutionQuery(BaseQuery):
             WHERE second_leader_id IS NOT NULL
             ),
             research_group_count AS (
-            SELECT r.institution_id, COUNT(DISTINCT gl.group_id) AS count_rg
+            SELECT ri.institution_id, COUNT(DISTINCT gl.group_id) AS count_rg
             FROM group_leaders gl
-            INNER JOIN researcher r ON gl.leader_id = r.id
-            GROUP BY r.institution_id
+            INNER JOIN researcher_institution ri ON gl.leader_id = ri.researcher_id
+            GROUP BY ri.institution_id
             ),
             labs_count AS (
             SELECT institution_id, COUNT(DISTINCT id) AS count_labs
@@ -74,8 +74,9 @@ class InstitutionQuery(BaseQuery):
             GROUP BY institution_id
             ),
             ranked_researchers AS (
-            SELECT lattes_id, institution_id, ROW_NUMBER() OVER (PARTITION BY institution_id ORDER BY random()) AS rn
-            FROM researcher
+            SELECT r.lattes_id, ri.institution_id, ROW_NUMBER() OVER (PARTITION BY ri.institution_id ORDER BY random()) AS rn
+            FROM researcher_institution ri
+            INNER JOIN researcher r ON r.id = ri.researcher_id
             ),
             researchers AS (
             SELECT institution_id, ARRAY_AGG(lattes_id) AS researchers_list
@@ -157,7 +158,8 @@ class InstitutionFrequencyQuery(BaseQuery):
             return f"""
                 SELECT COUNT(DISTINCT r.id) AS qtd, i.id, i.name AS institution, i.image
                 FROM researcher r
-                INNER JOIN institution i ON r.institution_id = i.id
+                INNER JOIN researcher_institution ri ON ri.researcher_id = r.id
+                INNER JOIN institution i ON ri.institution_id = i.id
                 INNER JOIN participation_events b ON r.id = b.researcher_id
                 WHERE i.acronym IS NOT NULL
                 AND b.type_participation IN ('Apresentação Oral', 'Conferencista', 'Moderador', 'Simposista')
@@ -178,7 +180,8 @@ class InstitutionFrequencyQuery(BaseQuery):
             return f"""
                 SELECT COUNT(DISTINCT r.id) AS qtd, i.id, i.name AS institution, i.image
                 FROM researcher r
-                INNER JOIN institution i ON r.institution_id = i.id
+                INNER JOIN researcher_institution ri ON ri.researcher_id = r.id
+                INNER JOIN institution i ON ri.institution_id = i.id
                 WHERE i.acronym IS NOT NULL
                 {filter_inst}
                 {filter_terms}
@@ -209,7 +212,8 @@ class InstitutionFrequencyQuery(BaseQuery):
             return f"""
                 SELECT COUNT(r.id) AS qtd, i.id, i.name AS institution, i.image
                 FROM researcher r
-                INNER JOIN institution i ON r.institution_id = i.id
+                INNER JOIN researcher_institution ri ON ri.researcher_id = r.id
+                INNER JOIN institution i ON ri.institution_id = i.id
                 INNER JOIN bibliographic_production b ON r.id = b.researcher_id
                 {abstract_join}
                 WHERE i.acronym IS NOT NULL
@@ -231,7 +235,8 @@ class InstitutionFrequencyQuery(BaseQuery):
             return f"""
                 SELECT COUNT(DISTINCT b.title) AS qtd, i.id, i.name AS institution, i.image
                 FROM researcher r
-                INNER JOIN institution i ON r.institution_id = i.id
+                INNER JOIN researcher_institution ri ON ri.researcher_id = r.id
+                INNER JOIN institution i ON ri.institution_id = i.id
                 INNER JOIN patent b ON r.id = b.researcher_id
                 WHERE i.acronym IS NOT NULL
                 {filter_inst}
@@ -252,7 +257,8 @@ class InstitutionFrequencyQuery(BaseQuery):
                 SELECT COUNT(rp.researcher_id) AS qtd, i.id, i.name AS institution, i.image
                 FROM researcher_production rp
                 INNER JOIN researcher r ON r.id = rp.researcher_id
-                INNER JOIN institution i ON i.id = r.institution_id
+                INNER JOIN researcher_institution ri ON ri.researcher_id = r.id
+                INNER JOIN institution i ON i.id = ri.institution_id
                 WHERE 1 = 1
                 {filter_inst}
                 {filter_terms}

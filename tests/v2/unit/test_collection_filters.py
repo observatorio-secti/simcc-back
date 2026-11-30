@@ -3,10 +3,23 @@ from uuid import uuid4
 
 import pytest
 
+from simcc.v1.queries.institution_query import (
+    InstitutionFrequencyQuery,
+    InstitutionQuery,
+)
 from simcc.v1.queries.metrics_query import (
     BaseMetricsQuery,
     GraduateProgramProductionQuery,
     LattesUpdateMetricsQuery,
+)
+from simcc.v1.queries.powerBi_query import (
+    ArticleQualisYearInstitutionQuery,
+    ArticleQualisYearQuery,
+    FatFomentQuery,
+    FatProductionTecnicalYearNovoCsvDbQuery,
+    FatSimccBibliographicProductionQuery,
+    ProductionYearDistinctQuery,
+    ProductionYearQuery,
 )
 from simcc.v1.queries.production_query import BaseProductionQuery
 from simcc.v1.queries.researcher_query import (
@@ -14,6 +27,7 @@ from simcc.v1.queries.researcher_query import (
     ResearcherFilterQuery,
     ResearcherSearchQuery,
 )
+from simcc.v1.repositories.common import build_common_filters
 from simcc.v1.schemas import DefaultFilters
 from simcc.v2.repositories.production_repo import build_production_conditions
 from simcc.v2.repositories.researcher_filters import _by_collections
@@ -221,3 +235,44 @@ def test_v1_lattes_update_metrics_no_status():
     q = LattesUpdateMetricsQuery(session)
     sql = q.build_sql()
     assert 'r.status IS True' not in sql
+
+
+def test_v1_institution_and_powerbi_queries_use_researcher_institution():
+    session = DummySession()
+
+    inst_sql = InstitutionQuery(
+        session, institution_id=str(uuid4())
+    ).build_sql()
+    assert 'FROM researcher_institution' in inst_sql
+    assert 'SELECT r.institution_id' not in inst_sql
+    assert 'FROM researcher\n' not in inst_sql
+    assert 'INNER JOIN researcher r' not in inst_sql.split(
+        'ranked_researchers'
+    )[0]
+
+    for freq_type in ('SPEAKER', 'ABSTRACT', 'ARTICLE', 'PATENT', 'AREA'):
+        freq_sql = InstitutionFrequencyQuery(
+            session, 'dengue', None, freq_type
+        ).build_sql()
+        assert 'researcher_institution ri' in freq_sql
+        assert 'r.institution_id' not in freq_sql
+
+    cf = build_common_filters(
+        DefaultFilters(institution_id=str(uuid4()), institution='UFBA')
+    )
+    assert not cf['joins']['institution']
+    assert 'researcher_institution ri' in cf['filters_sql']
+    assert 'r.institution_id' not in cf['filters_sql']
+
+    for query_cls in (
+        FatFomentQuery,
+        FatProductionTecnicalYearNovoCsvDbQuery,
+        FatSimccBibliographicProductionQuery,
+        ArticleQualisYearInstitutionQuery,
+        ArticleQualisYearQuery,
+        ProductionYearDistinctQuery,
+        ProductionYearQuery,
+    ):
+        sql = query_cls(session).build_sql()
+        assert 'researcher_institution ri' in sql
+        assert 'r.institution_id' not in sql

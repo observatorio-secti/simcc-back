@@ -186,8 +186,6 @@ async def test_institution_frequency_counts_abstract_match(
 ):
     institution = await institution_factory(name='Freq', acronym='FRQ')
     researcher = await researcher_factory(institution_id=institution.id)
-    researcher.institution_id = institution.id  # coluna legada usada na v1
-    await session.commit()
     await article_factory(
         researcher, 'Estudo regional', abstract='Surto de dengue.'
     )

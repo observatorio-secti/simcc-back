@@ -67,18 +67,26 @@ def build_common_filters(  # noqa: PLR0913, PLR0917
             params['group'] = filters.group.split(';')
             filters_sql.append(' AND rg.name = ANY(:group)')
 
-    if getattr(filters, 'institution', None) or getattr(
-        filters, 'institution_id', None
-    ):
-        joins['institution'] = (
-            'INNER JOIN institution i ON r.institution_id = i.id'
+    if getattr(filters, 'institution_id', None):
+        params['institution_id'] = filters.institution_id
+        filters_sql.append(
+            f""" AND EXISTS (
+                SELECT 1 FROM researcher_institution ri
+                WHERE ri.researcher_id = {table_alias}.{researcher_id_col}
+                  AND ri.institution_id = :institution_id
+            )"""
         )
-        if getattr(filters, 'institution', None):
-            params['institution'] = filters.institution.split(';')
-            filters_sql.append(' AND i.name = ANY(:institution)')
-        if getattr(filters, 'institution_id', None):
-            params['institution_id'] = filters.institution_id
-            filters_sql.append(' AND i.id = :institution_id')
+
+    if getattr(filters, 'institution', None):
+        params['institution'] = filters.institution.split(';')
+        filters_sql.append(
+            f""" AND EXISTS (
+                SELECT 1 FROM researcher_institution ri
+                JOIN institution i ON i.id = ri.institution_id
+                WHERE ri.researcher_id = {table_alias}.{researcher_id_col}
+                  AND i.name = ANY(:institution)
+            )"""
+        )
 
     if getattr(filters, 'graduate_program_id', None) or getattr(
         filters, 'graduate_program', None
