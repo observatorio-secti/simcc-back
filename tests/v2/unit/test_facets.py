@@ -3,6 +3,7 @@ from http import HTTPStatus
 
 import pytest
 
+from simcc.core.db.models.collection import Collection, ResearcherCollection
 from simcc.core.db.models.graduate_program import GraduateProgramResearcher
 
 
@@ -241,3 +242,99 @@ async def test_facet_limit_validation(client, value):
         f'/v2/researcher?facets=institution&facet_limit={value}'
     )
     assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+
+
+async def _collections(session, refresh_mvs, members):
+    """Cria coleções e vínculos. `members`: {(slug, nome): [pesquisadores]}."""
+    for (slug, name), researchers in members.items():
+        collection = Collection(slug=slug, name=name)
+        session.add(collection)
+        await session.flush()
+        for researcher in researchers:
+            session.add(
+                ResearcherCollection(
+                    researcher_id=researcher.id,
+                    collection_id=collection.id,
+                )
+            )
+    await session.commit()
+    await refresh_mvs()
+
+
+@pytest.mark.asyncio
+async def test_collection_facet_counts_overlap(
+    client, session, researcher_factory, refresh_mvs
+):
+    only_simcc = await researcher_factory()
+    both = await researcher_factory()
+    only_fomento = [await researcher_factory() for _ in range(2)]
+    await researcher_factory()  # sem coleção
+    await _collections(
+        session,
+        refresh_mvs,
+        {
+            ('simcc', 'Base SimCC'): [only_simcc, both],
+            ('fomento', 'Bolsistas FAPESB'): [both, *only_fomento],
+        },
+    )
+
+    response = client.get('/v2/researcher?per_page=1&facets=collection')
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.json()['facets']['collection'] == {
+        'param': 'collection',
+        'total': 2,
+        'covered': 4,
+        'overlap': 1,
+        'items': [
+            {
+                'value': 'fomento',
+                'label': 'Bolsistas FAPESB',
+                'count': 3,
+                'acronym': None,
+                'code': None,
+                'selected': False,
+            },
+            {
+                'value': 'simcc',
+                'label': 'Base SimCC',
+                'count': 2,
+                'acronym': None,
+                'code': None,
+                'selected': False,
+            },
+        ],
+    }
+
+
+@pytest.mark.asyncio
+async def test_collection_facet_is_disjunctive(
+    client, session, researcher_factory, refresh_mvs
+):
+    simcc = await researcher_factory()
+    fomento = await researcher_factory()
+    await _collections(
+        session,
+        refresh_mvs,
+        {('simcc', 'Base SimCC'): [simcc], ('fomento', 'Fomento'): [fomento]},
+    )
+
+    body = client.get(
+        '/v2/researcher?collection=SIMCC&facets=collection'
+    ).json()
+
+    assert body['pagination']['total_items'] == 1
+    counts = {
+        i['value']: (i['count'], i['selected'])
+        for i in body['facets']['collection']['items']
+    }
+    assert counts == {'simcc': (1, True), 'fomento': (1, False)}
+
+
+@pytest.mark.asyncio
+async def test_overlap_only_in_collection_facet(client, researcher_factory):
+    await researcher_factory()
+
+    facet = client.get('/v2/researcher?facets=graduation').json()['facets']
+
+    assert 'overlap' not in facet['graduation']

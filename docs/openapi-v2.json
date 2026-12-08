@@ -3487,6 +3487,18 @@
             "title": "Items",
             "type": "array"
           },
+          "overlap": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Itens distintos do resultado com mais de um valor na faceta. Só na faceta collection",
+            "title": "Overlap"
+          },
           "param": {
             "anyOf": [
               {
@@ -15332,13 +15344,13 @@
             }
           },
           {
-            "description": "Lista de facets opt-in (area, city, classification, graduate_program, graduation, identity_territory, institution, modality, source_type, territory_city, year)",
+            "description": "Lista de facets opt-in (area, city, classification, collection, graduate_program, graduation, identity_territory, institution, modality, source_type, territory_city, year)",
             "in": "query",
             "name": "facets",
             "required": false,
             "schema": {
               "default": [],
-              "description": "Lista de facets opt-in (area, city, classification, graduate_program, graduation, identity_territory, institution, modality, source_type, territory_city, year)",
+              "description": "Lista de facets opt-in (area, city, classification, collection, graduate_program, graduation, identity_territory, institution, modality, source_type, territory_city, year)",
               "items": {
                 "type": "string"
               },

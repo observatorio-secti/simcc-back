@@ -121,3 +121,10 @@ Precisam ser publicadas junto com a versão do front que as consome.
 ### Operação
 
 - Cache de busca: `SCHEMA_VERSION = 7`.
+
+## 2026-12-08 — Faceta `collection` em `/v2/researcher`
+
+### Acréscimos (não quebram)
+
+- `GET /v2/researcher?facets=collection`: pesquisadores por coleção, com `value` = slug (o mesmo valor do filtro `collection`) e `label` = nome da coleção. Disjuntiva como as demais: ignora o próprio filtro `collection`.
+- `FacetResult.overlap`: quantidade de pesquisadores do resultado em mais de uma coleção. Só aparece na faceta `collection`; nas outras é omitido. Use junto com `covered` para explicar por que a soma dos `count` passa do total.
