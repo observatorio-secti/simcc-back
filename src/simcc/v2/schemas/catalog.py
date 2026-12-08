@@ -199,6 +199,7 @@ class GraduateProgramSummary(CatalogItem):
     institution_id: Optional[UUID] = Field(
         None, description='Instituição do programa'
     )
+    institution: Optional[InstitutionRef] = None
     area: Optional[str] = Field(None, description='Área de avaliação')
     modality: Optional[str] = Field(None, description='Modalidade')
     type: Optional[str] = Field(None, description='Tipo (ex.: Mestrado)')
@@ -219,7 +220,6 @@ class GraduateProgramCounts(BaseModel):
 
 
 class GraduateProgramDetail(GraduateProgramSummary):
-    institution: Optional[InstitutionRef] = None
     code: Optional[str] = Field(None, description='Código CAPES')
     name_en: Optional[str] = Field(None, description='Nome em inglês')
     description: Optional[str] = Field(None, description='Descrição')

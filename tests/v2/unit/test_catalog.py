@@ -433,3 +433,34 @@ async def test_institution_detail_scholarships_groups_and_labs(
             'researchers': 1,
         },
     ]
+
+
+@pytest.mark.asyncio
+async def test_list_graduate_programs_includes_institution_ref(
+    client, institution_factory, graduate_program_factory
+):
+    inst = await institution_factory(
+        name='Universidade Federal da Bahia',
+        acronym='UFBA',
+        image='https://example.com/ufba.png',
+    )
+    gp = await graduate_program_factory(
+        name='Programa Com Instituição',
+        acronym='PCI',
+        institution_id=inst.id,
+    )
+
+    response = client.get('/v2/graduate-program?page=1&per_page=20')
+    assert response.status_code == HTTPStatus.OK
+    by_id = {item['id']: item for item in response.json()['data']}
+
+    item = by_id[str(gp.graduate_program_id)]
+    assert item['institution_id'] == str(inst.id)
+    assert item['institution'] == {
+        'id': str(inst.id),
+        'name': 'Universidade Federal da Bahia',
+        'acronym': 'UFBA',
+        'image': item['institution']['image'],
+        'cover': item['institution']['cover'],
+    }
+    assert item['institution']['image'] is not None

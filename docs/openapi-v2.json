@@ -4115,6 +4115,16 @@
             "title": "Id",
             "type": "string"
           },
+          "institution": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/InstitutionRef"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "institution_id": {
             "anyOf": [
               {

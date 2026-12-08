@@ -331,11 +331,20 @@ def _gp_conditions(
 
 
 def _gp_summary(row) -> GraduateProgramSummary:
+    institution = None
+    if row['inst_id'] is not None:
+        institution = InstitutionRef.from_row({
+            'id': row['inst_id'],
+            'name': row['inst_name'],
+            'acronym': row['inst_acronym'],
+            'image': row['inst_image'],
+        })
     return GraduateProgramSummary(
         id=row['id'],
         name=row['name'],
         acronym=row['acronym'],
         institution_id=row['institution_id'],
+        institution=institution,
         area=row['area'],
         modality=row['modality'],
         type=row['type'],
@@ -356,6 +365,10 @@ _GP_SUMMARY_COLUMNS = (
     GP.rating,
     GP.state,
     GP.city,
+    Institution.id.label('inst_id'),
+    Institution.name.label('inst_name'),
+    Institution.acronym.label('inst_acronym'),
+    Institution.image.label('inst_image'),
 )
 
 
@@ -373,6 +386,7 @@ async def fetch_graduate_programs(
 
     stmt = (
         select(*_GP_SUMMARY_COLUMNS)
+        .outerjoin(Institution, Institution.id == GP.institution_id)
         .where(*conditions)
         .order_by(*_order(sort, GP.name, GP.acronym, GP.graduate_program_id))
     )
@@ -488,7 +502,9 @@ async def fetch_graduate_program(
                     GP.email,
                     GP.phone,
                     GP.start,
-                ).where(GP.graduate_program_id == program_id)
+                )
+                .outerjoin(Institution, Institution.id == GP.institution_id)
+                .where(GP.graduate_program_id == program_id)
             )
         )
         .mappings()
@@ -525,29 +541,9 @@ async def fetch_graduate_program(
         )
     ).scalar() or 0
 
-    institution = None
-    if row['institution_id'] is not None:
-        inst_row = (
-            (
-                await session.execute(
-                    select(
-                        Institution.id,
-                        Institution.name,
-                        Institution.acronym,
-                        Institution.image,
-                    ).where(Institution.id == row['institution_id'])
-                )
-            )
-            .mappings()
-            .first()
-        )
-        if inst_row is not None:
-            institution = InstitutionRef.from_row(inst_row)
-
     summary = _gp_summary(row)
     return GraduateProgramDetail(
         **summary.model_dump(),
-        institution=institution,
         code=row['code'],
         name_en=row['name_en'],
         description=row['description'],
