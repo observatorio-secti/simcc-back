@@ -3688,10 +3688,22 @@
       },
       "GraduateProgramCounts": {
         "properties": {
+          "research_lines": {
+            "default": 0,
+            "description": "Quantidade de linhas de pesquisa",
+            "title": "Research Lines",
+            "type": "integer"
+          },
           "researchers": {
             "default": 0,
-            "description": "Docentes vinculados",
+            "description": "Total oficial de docentes no programa (dentro e fora da plataforma)",
             "title": "Researchers",
+            "type": "integer"
+          },
+          "researchers_linked": {
+            "default": 0,
+            "description": "Docentes com perfil indexado na plataforma SIMCC",
+            "title": "Researchers Linked",
             "type": "integer"
           }
         },
@@ -3787,6 +3799,17 @@
             "description": "E-mail de contato",
             "title": "Email"
           },
+          "headquarters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProgramInstitution"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Instituição sede/proponente do programa"
+          },
           "id": {
             "description": "Identificador do recurso",
             "format": "uuid",
@@ -3801,7 +3824,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Referência da instituição sede (quando parceira)"
           },
           "institution_id": {
             "anyOf": [
@@ -3813,8 +3837,14 @@
                 "type": "null"
               }
             ],
-            "description": "Instituição do programa",
+            "description": "ID da instituição sede (quando parceira no SIMCC)",
             "title": "Institution Id"
+          },
+          "is_associative": {
+            "default": false,
+            "description": "Indica se o programa opera em forma associativa",
+            "title": "Is Associative",
+            "type": "boolean"
           },
           "modality": {
             "anyOf": [
@@ -3844,6 +3874,14 @@
             ],
             "description": "Nome em inglês",
             "title": "Name En"
+          },
+          "partner_institutions": {
+            "description": "Demais instituições associadas/parceiras do programa",
+            "items": {
+              "$ref": "#/components/schemas/ProgramInstitution"
+            },
+            "title": "Partner Institutions",
+            "type": "array"
           },
           "phone": {
             "anyOf": [
@@ -4050,6 +4088,30 @@
         "title": "GraduateProgramLink",
         "type": "object"
       },
+      "GraduateProgramMembersCounts": {
+        "properties": {
+          "linked": {
+            "default": 0,
+            "description": "Docentes com perfil indexado na plataforma SIMCC",
+            "title": "Linked",
+            "type": "integer"
+          },
+          "total": {
+            "default": 0,
+            "description": "Total oficial de docentes no programa (CAPES)",
+            "title": "Total",
+            "type": "integer"
+          },
+          "unlinked": {
+            "default": 0,
+            "description": "Docentes sem perfil indexado na plataforma SIMCC",
+            "title": "Unlinked",
+            "type": "integer"
+          }
+        },
+        "title": "GraduateProgramMembersCounts",
+        "type": "object"
+      },
       "GraduateProgramRef": {
         "properties": {
           "acronym": {
@@ -4081,6 +4143,134 @@
           "name"
         ],
         "title": "GraduateProgramRef",
+        "type": "object"
+      },
+      "GraduateProgramResearcherItem": {
+        "description": "Docente vinculado ao programa (indexado no SIMCC ou apenas CAPES).",
+        "properties": {
+          "category": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Categoria (ex.: PERMANENTE, COLABORADOR)",
+            "title": "Category"
+          },
+          "ies_acronym": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sigla da IES de origem, quando disponível",
+            "title": "Ies Acronym"
+          },
+          "is_linked": {
+            "default": false,
+            "description": "True quando o docente possui perfil indexado no SIMCC",
+            "title": "Is Linked",
+            "type": "boolean"
+          },
+          "lattes_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Identificador Lattes, quando disponível",
+            "title": "Lattes Id"
+          },
+          "name": {
+            "description": "Nome do docente",
+            "title": "Name",
+            "type": "string"
+          },
+          "researcher": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ResearcherSummary"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Resumo do pesquisador na plataforma (quando indexado)"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "GraduateProgramResearcherItem",
+        "type": "object"
+      },
+      "GraduateProgramResearchersFilter": {
+        "description": "Filtros de `GET /v2/graduate-program/{program_id}/researchers`.",
+        "properties": {
+          "only_linked": {
+            "default": false,
+            "description": "Quando verdadeiro, retorna apenas docentes com currículo indexado na plataforma SIMCC",
+            "title": "Only Linked",
+            "type": "boolean"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Termo para busca por nome do docente",
+            "title": "Q"
+          }
+        },
+        "title": "GraduateProgramResearchersFilter",
+        "type": "object"
+      },
+      "GraduateProgramResearchersResponse": {
+        "description": "Resposta paginada dos docentes de um programa de pós-graduação.",
+        "properties": {
+          "counts": {
+            "$ref": "#/components/schemas/GraduateProgramMembersCounts"
+          },
+          "data": {
+            "description": "Lista de docentes do programa",
+            "items": {
+              "$ref": "#/components/schemas/GraduateProgramResearcherItem"
+            },
+            "title": "Data",
+            "type": "array"
+          },
+          "filters_applied": {
+            "$ref": "#/components/schemas/GraduateProgramResearchersFilter"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          },
+          "pagination": {
+            "$ref": "#/components/schemas/Pagination",
+            "description": "Metadados de paginação"
+          }
+        },
+        "required": [
+          "data",
+          "pagination",
+          "filters_applied",
+          "counts",
+          "meta"
+        ],
+        "title": "GraduateProgramResearchersResponse",
         "type": "object"
       },
       "GraduateProgramSummary": {
@@ -4121,6 +4311,20 @@
             "description": "Cidade",
             "title": "City"
           },
+          "counts": {
+            "$ref": "#/components/schemas/GraduateProgramCounts"
+          },
+          "headquarters": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProgramInstitution"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Instituição sede/proponente do programa"
+          },
           "id": {
             "description": "Identificador do recurso",
             "format": "uuid",
@@ -4135,7 +4339,8 @@
               {
                 "type": "null"
               }
-            ]
+            ],
+            "description": "Referência da instituição sede (quando parceira)"
           },
           "institution_id": {
             "anyOf": [
@@ -4147,8 +4352,14 @@
                 "type": "null"
               }
             ],
-            "description": "Instituição do programa",
+            "description": "ID da instituição sede (quando parceira no SIMCC)",
             "title": "Institution Id"
+          },
+          "is_associative": {
+            "default": false,
+            "description": "Indica se o programa opera em forma associativa",
+            "title": "Is Associative",
+            "type": "boolean"
           },
           "modality": {
             "anyOf": [
@@ -4166,6 +4377,14 @@
             "description": "Nome do recurso",
             "title": "Name",
             "type": "string"
+          },
+          "partner_institutions": {
+            "description": "Demais instituições associadas/parceiras do programa",
+            "items": {
+              "$ref": "#/components/schemas/ProgramInstitution"
+            },
+            "title": "Partner Institutions",
+            "type": "array"
           },
           "rating": {
             "anyOf": [
@@ -6461,6 +6680,124 @@
           "organization"
         ],
         "title": "ProfessionalExperience",
+        "type": "object"
+      },
+      "ProgramInstitution": {
+        "description": "Instituição vinculada ao programa (sede ou associada/parceira).",
+        "properties": {
+          "acronym": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Sigla da instituição",
+            "title": "Acronym"
+          },
+          "cover": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "URL da capa (se cadastrada no SIMCC)",
+            "title": "Cover"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "E-mail nessa instituição",
+            "title": "Email"
+          },
+          "id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ID da instituição no SIMCC (null se externa à rede)",
+            "title": "Id"
+          },
+          "ies_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Código da IES na CAPES/Sucupira",
+            "title": "Ies Code"
+          },
+          "image": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "URL do logo (se cadastrada no SIMCC)",
+            "title": "Image"
+          },
+          "is_partner": {
+            "default": false,
+            "description": "True quando a instituição faz parte da rede SIMCC",
+            "title": "Is Partner",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Nome da instituição",
+            "title": "Name",
+            "type": "string"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Telefone nessa instituição",
+            "title": "Phone"
+          },
+          "site": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Site nessa instituição",
+            "title": "Site"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "ProgramInstitution",
         "type": "object"
       },
       "QualisCountsSummary": {
@@ -9443,6 +9780,104 @@
           }
         },
         "summary": "Get Graduate Program",
+        "tags": [
+          "Graduate Program v2"
+        ]
+      }
+    },
+    "/graduate-program/{program_id}/researchers": {
+      "get": {
+        "description": "Lista os docentes do programa (indexados no SIMCC e apenas CAPES).",
+        "operationId": "list_graduate_program_researchers_graduate_program__program_id__researchers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "program_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Program Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Número da página",
+            "in": "query",
+            "name": "page",
+            "required": false,
+            "schema": {
+              "default": 1,
+              "description": "Número da página",
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Itens por página",
+            "in": "query",
+            "name": "per_page",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "description": "Itens por página",
+              "title": "Per Page",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Termo para busca por nome do docente",
+            "in": "query",
+            "name": "q",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Termo para busca por nome do docente",
+              "title": "Q"
+            }
+          },
+          {
+            "description": "Quando verdadeiro, retorna apenas docentes com currículo indexado na plataforma SIMCC",
+            "in": "query",
+            "name": "only_linked",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Quando verdadeiro, retorna apenas docentes com currículo indexado na plataforma SIMCC",
+              "title": "Only Linked",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GraduateProgramResearchersResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Parâmetros inválidos"
+          }
+        },
+        "summary": "List Graduate Program Researchers",
         "tags": [
           "Graduate Program v2"
         ]

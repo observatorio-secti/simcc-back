@@ -10,7 +10,11 @@ from simcc.v2.schemas.base import V2Model
 from simcc.v2.schemas.envelope import Meta
 from simcc.v2.schemas.institution import InstitutionRef
 from simcc.v2.schemas.params import Pagination
-from simcc.v2.schemas.researcher import FacetResult, Sort
+from simcc.v2.schemas.researcher import (
+    FacetResult,
+    ResearcherSummary,
+    Sort,
+)
 
 
 class CatalogItem(V2Model):
@@ -195,17 +199,77 @@ class GraduateProgramOptions(BaseModel):
         return values
 
 
+class ProgramInstitution(V2Model):
+    """Instituição vinculada ao programa (sede ou associada/parceira)."""
+
+    id: Optional[UUID] = Field(
+        None,
+        description='ID da instituição no SIMCC (null se externa à rede)',
+    )
+    ies_code: Optional[str] = Field(
+        None, description='Código da IES na CAPES/Sucupira'
+    )
+    name: str = Field(description='Nome da instituição')
+    acronym: Optional[str] = Field(None, description='Sigla da instituição')
+    image: Optional[str] = Field(
+        None, description='URL do logo (se cadastrada no SIMCC)'
+    )
+    cover: Optional[str] = Field(
+        None, description='URL da capa (se cadastrada no SIMCC)'
+    )
+    is_partner: bool = Field(
+        False, description='True quando a instituição faz parte da rede SIMCC'
+    )
+    email: Optional[str] = Field(None, description='E-mail nessa instituição')
+    phone: Optional[str] = Field(
+        None, description='Telefone nessa instituição'
+    )
+    site: Optional[str] = Field(None, description='Site nessa instituição')
+
+
+class GraduateProgramCounts(BaseModel):
+    researchers: int = Field(
+        0,
+        description=(
+            'Total oficial de docentes no programa '
+            '(dentro e fora da plataforma)'
+        ),
+    )
+    researchers_linked: int = Field(
+        0,
+        description='Docentes com perfil indexado na plataforma SIMCC',
+    )
+    research_lines: int = Field(
+        0, description='Quantidade de linhas de pesquisa'
+    )
+
+
 class GraduateProgramSummary(CatalogItem):
     institution_id: Optional[UUID] = Field(
-        None, description='Instituição do programa'
+        None, description='ID da instituição sede (quando parceira no SIMCC)'
     )
-    institution: Optional[InstitutionRef] = None
+    institution: Optional[InstitutionRef] = Field(
+        None, description='Referência da instituição sede (quando parceira)'
+    )
+    is_associative: bool = Field(
+        False, description='Indica se o programa opera em forma associativa'
+    )
+    headquarters: Optional[ProgramInstitution] = Field(
+        None, description='Instituição sede/proponente do programa'
+    )
+    partner_institutions: list[ProgramInstitution] = Field(
+        default_factory=list,
+        description='Demais instituições associadas/parceiras do programa',
+    )
     area: Optional[str] = Field(None, description='Área de avaliação')
     modality: Optional[str] = Field(None, description='Modalidade')
     type: Optional[str] = Field(None, description='Tipo (ex.: Mestrado)')
     rating: Optional[str] = Field(None, description='Conceito CAPES')
     state: Optional[str] = Field(None, description='UF')
     city: Optional[str] = Field(None, description='Cidade')
+    counts: GraduateProgramCounts = Field(
+        default_factory=GraduateProgramCounts
+    )
 
 
 class ResearchLine(V2Model):
@@ -213,10 +277,6 @@ class ResearchLine(V2Model):
     area: Optional[str] = Field(None, description='Área da linha')
     start_year: Optional[int] = Field(None, description='Ano de início')
     end_year: Optional[int] = Field(None, description='Ano de término')
-
-
-class GraduateProgramCounts(BaseModel):
-    researchers: int = Field(0, description='Docentes vinculados')
 
 
 class GraduateProgramDetail(GraduateProgramSummary):
@@ -231,9 +291,6 @@ class GraduateProgramDetail(GraduateProgramSummary):
     research_lines: list[ResearchLine] = Field(
         default_factory=list, description='Linhas de pesquisa'
     )
-    counts: GraduateProgramCounts = Field(
-        default_factory=GraduateProgramCounts
-    )
 
 
 class CatalogResponse(BaseModel):
@@ -247,3 +304,65 @@ class CatalogResponse(BaseModel):
     sort: Sort
     meta: Meta
     facets: Optional[dict[str, FacetResult]] = None
+
+
+class GraduateProgramResearchersFilter(BaseModel):
+    """Filtros de `GET /v2/graduate-program/{program_id}/researchers`."""
+
+    q: Optional[str] = Field(
+        None, description='Termo para busca por nome do docente'
+    )
+    only_linked: bool = Field(
+        False,
+        description=(
+            'Quando verdadeiro, retorna apenas docentes com currículo '
+            'indexado na plataforma SIMCC'
+        ),
+    )
+
+
+class GraduateProgramMembersCounts(BaseModel):
+    total: int = Field(
+        0, description='Total oficial de docentes no programa (CAPES)'
+    )
+    linked: int = Field(
+        0, description='Docentes com perfil indexado na plataforma SIMCC'
+    )
+    unlinked: int = Field(
+        0, description='Docentes sem perfil indexado na plataforma SIMCC'
+    )
+
+
+class GraduateProgramResearcherItem(V2Model):
+    """Docente vinculado ao programa (indexado no SIMCC ou apenas CAPES)."""
+
+    name: str = Field(description='Nome do docente')
+    category: Optional[str] = Field(
+        None, description='Categoria (ex.: PERMANENTE, COLABORADOR)'
+    )
+    ies_acronym: Optional[str] = Field(
+        None, description='Sigla da IES de origem, quando disponível'
+    )
+    lattes_id: Optional[str] = Field(
+        None, description='Identificador Lattes, quando disponível'
+    )
+    is_linked: bool = Field(
+        False,
+        description='True quando o docente possui perfil indexado no SIMCC',
+    )
+    researcher: Optional[ResearcherSummary] = Field(
+        None,
+        description='Resumo do pesquisador na plataforma (quando indexado)',
+    )
+
+
+class GraduateProgramResearchersResponse(BaseModel):
+    """Resposta paginada dos docentes de um programa de pós-graduação."""
+
+    data: list[GraduateProgramResearcherItem] = Field(
+        description='Lista de docentes do programa'
+    )
+    pagination: Pagination = Field(description='Metadados de paginação')
+    filters_applied: GraduateProgramResearchersFilter
+    counts: GraduateProgramMembersCounts
+    meta: Meta

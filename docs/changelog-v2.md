@@ -4,6 +4,21 @@ O contrato publicado é o `/v2/openapi.json`, versionado em [`openapi-v2.json`](
 
 Toda mudança de contrato altera esse arquivo e aparece no diff do PR (teste `tests/v2/unit/test_openapi_contract.py`).
 
+## 2026-12-14 — Programas multi-instituição e corpo docente completo
+
+### Acréscimos (não quebram)
+
+- `/v2/graduate-program` e `/v2/graduate-program/{program_id}`:
+  - `GraduateProgramSummary` e `GraduateProgramDetail` passam a retornar `is_associative`, `headquarters` (sede) e `partner_institutions` (demais associadas, parceiras ou externas), além de `counts` (`researchers`, `researchers_linked`, `research_lines`). No detalhe, cada `ProgramInstitution` inclui `email`, `phone` e `site` quando disponíveis.
+  - `institution_id` e `institution` permanecem preenchidos com a sede (quando parceira) para compatibilidade retroativa.
+  - Filtro `institution_id`, faceta `institution` e `InstitutionCounts.graduate_programs` passam a considerar também instituições associadas via `graduate_program_institution`.
+  - `counts.researchers` passa a refletir o total oficial CAPES (`graduate_program_member`), enquanto `counts.researchers_linked` informa quantos docentes possuem perfil indexado no SIMCC.
+- Novo endpoint `GET /v2/graduate-program/{program_id}/researchers`: lista paginada com todos os docentes do programa (vinculados ao SIMCC + apenas CAPES), com busca `q`, filtro `only_linked` e bloco `counts` (`total`, `linked`, `unlinked`).
+
+### Operação
+
+- Migrações `c8d9e1f2a3b4` (`graduate_program_institution`) e `d9e0f1a2b3c4` (`graduate_program_member`): aplicar em `write_db` e `read_db` antes de rodar o ETL.
+
 ## 2026-11-20 — Fases 0, 1 e 2 (branch `feat/v2-contrato`)
 
 ### Mudanças que quebram o front atual

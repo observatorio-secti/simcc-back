@@ -20,6 +20,8 @@ from simcc.v2.schemas.catalog import (
     GraduateProgramDetail,
     GraduateProgramFilter,
     GraduateProgramOptions,
+    GraduateProgramResearchersFilter,
+    GraduateProgramResearchersResponse,
 )
 from simcc.v2.schemas.envelope import (
     ERROR_RESPONSES,
@@ -89,6 +91,45 @@ async def get_graduate_program(
     )
 
 
+_RESEARCHERS_DEPENDENCIES = [
+    Depends(
+        forbid_unknown_params(
+            GraduateProgramResearchersFilter,
+            PaginationParams,
+        )
+    )
+]
+
+
+async def list_graduate_program_researchers(
+    session: AsyncSession,
+    program_id: UUID,
+    pagination: PaginationDep,
+    filters: Annotated[
+        GraduateProgramResearchersFilter,
+        Depends(as_query(GraduateProgramResearchersFilter)),
+    ],
+) -> GraduateProgramResearchersResponse:
+    """Lista os docentes do programa (indexados no SIMCC e apenas CAPES)."""
+    start = time.perf_counter()
+    result = await catalog_repo.fetch_program_researchers(
+        session=session,
+        program_id=program_id,
+        filters=filters,
+        pagination=pagination,
+    )
+    if result is None:
+        raise ApiError(404, 'Programa de pós-graduação não encontrado.')
+    items, total_items, counts = result
+    return GraduateProgramResearchersResponse(
+        data=items,
+        pagination=build_pagination(pagination, total_items),
+        filters_applied=filters,
+        counts=counts,
+        meta=await build_meta(session, start),
+    )
+
+
 router.add_api_route(
     '/graduate-program',
     list_graduate_programs,
@@ -103,4 +144,12 @@ router.add_api_route(
     methods=['GET'],
     response_model=DetailResponse[GraduateProgramDetail],
     responses=ERROR_RESPONSES,
+)
+router.add_api_route(
+    '/graduate-program/{program_id}/researchers',
+    list_graduate_program_researchers,
+    methods=['GET'],
+    response_model=GraduateProgramResearchersResponse,
+    responses=LIST_ERROR_RESPONSES,
+    dependencies=_RESEARCHERS_DEPENDENCIES,
 )
