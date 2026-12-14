@@ -27,6 +27,7 @@ from sqlalchemy import (
 )
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from simcc.core.db.models.collection import Collection
 from simcc.core.db.models.expertise import GreatAreaExpertise
 from simcc.core.db.models.graduate_program import GraduateProgram
 from simcc.core.db.models.institution import Institution
@@ -66,6 +67,7 @@ async def rank_facet_values(  # noqa: PLR0913
     entity: Optional[type] = None,
     entity_id: Optional[ColumnElement] = None,
     code: Optional[ColumnElement] = None,
+    with_overlap: bool = False,
 ) -> FacetResult:
     """Conta itens por valor a partir de `pairs` e monta o `FacetResult`
     em uma consulta. `pairs` tem duas colunas: o id do item contado
@@ -77,12 +79,20 @@ async def rank_facet_values(  # noqa: PLR0913
     sem consulta extra. `code` é a coluna da entidade com o código estável
     (SEI, IBGE), quando houver.
 
-    `covered` é a quantidade de itens distintos com algum valor.
+    `covered` é a quantidade de itens distintos com algum valor. Com
+    `with_overlap`, `overlap` é a quantidade com mais de um valor.
     """
     pairs_sq = pairs.cte('facet_pairs')
     covered = select(
         func.count(func.distinct(pairs_sq.c[0]))
     ).scalar_subquery()
+    multi_valued = (
+        select(pairs_sq.c[0])
+        .group_by(pairs_sq.c[0])
+        .having(func.count(func.distinct(pairs_sq.c.value)) > 1)
+        .subquery()
+    )
+    overlap = select(func.count()).select_from(multi_valued).scalar_subquery()
     counts = (
         select(
             pairs_sq.c.value,
@@ -142,6 +152,7 @@ async def rank_facet_values(  # noqa: PLR0913
         # Só valores com resultado entram no total
         func.count(source.c.counted).over().label('total'),
         covered.label('covered'),
+        (overlap if with_overlap else null().cast(Integer)).label('overlap'),
     ).subquery()
 
     keep = ranked.c.position <= limit
@@ -179,6 +190,7 @@ async def rank_facet_values(  # noqa: PLR0913
     return FacetResult(
         total=rows[0]['total'] if rows else 0,
         covered=rows[0]['covered'] if rows else 0,
+        overlap=(rows[0]['overlap'] if rows else 0) if with_overlap else None,
         items=items,
     )
 
@@ -534,6 +546,24 @@ async def fetch_classification_facet(session, filters, limit=20):
     )
 
 
+async def fetch_collection_facet(session, filters, limit=20):
+    """Pesquisadores por coleção (`value` = slug, `label` = nome). Um
+    pesquisador pode estar em várias: `overlap` diz quantos estão em mais
+    de uma, e a soma dos `count` passa de `covered` nesse tanto ou mais."""
+    selected = [
+        c.strip().lower() for c in filters.collection if c and c.strip()
+    ]
+    return await rank_facet_values(
+        session,
+        _array_pairs(filters, 'collection', r.c.collection_slugs),
+        selected=[c for c in selected if c not in {'all', '*'}],
+        limit=limit,
+        entity=Collection,
+        entity_id=Collection.slug,
+        with_overlap=True,
+    )
+
+
 async def fetch_source_type_facet(session, filters, limit=20):
     """Pesquisadores por tipo de obra que conta para a busca (casa com `q`
     e está no intervalo de anos). Funciona com ou sem `q`."""
@@ -658,6 +688,7 @@ FACET_BUILDERS: dict[str, FacetBuilder] = {
     'territory_city': fetch_territory_city_facet,
     'graduation': fetch_graduation_facet,
     'classification': fetch_classification_facet,
+    'collection': fetch_collection_facet,
     'year': fetch_year_facet,
     'source_type': fetch_source_type_facet,
     'area': fetch_area_facet,

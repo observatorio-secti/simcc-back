@@ -358,6 +358,14 @@ class FacetResult(BaseModel):
             'um valor'
         ),
     )
+    overlap: Optional[int] = Field(
+        None,
+        exclude_if=lambda v: v is None,
+        description=(
+            'Itens distintos do resultado com mais de um valor na faceta. '
+            'Só na faceta collection'
+        ),
+    )
     items: list[FacetItem] = Field(
         description='Valores mais frequentes e os valores selecionados'
     )

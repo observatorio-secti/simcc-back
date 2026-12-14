@@ -123,6 +123,7 @@ ALLOWED_FACETS = {
     'territory_city',
     'graduation',
     'classification',
+    'collection',
     'year',
     'source_type',
     'area',

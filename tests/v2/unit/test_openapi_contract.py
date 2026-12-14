@@ -76,5 +76,6 @@ def test_openapi_facet_schemas_have_all_fields():
         'param',
         'total',
         'covered',
+        'overlap',
         'items',
     }
