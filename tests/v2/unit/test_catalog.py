@@ -4,6 +4,10 @@ from http import HTTPStatus
 import pytest
 
 from simcc.core import utils
+from simcc.core.db.models.graduate_program import (
+    GraduateProgramInstitution,
+    GraduateProgramMember,
+)
 from simcc.core.db.models.miscellaneous import Labs
 from simcc.core.db.models.production import Foment
 from simcc.core.db.models.research_group import ResearchGroup
@@ -464,3 +468,176 @@ async def test_list_graduate_programs_includes_institution_ref(
         'cover': item['institution']['cover'],
     }
     assert item['institution']['image'] is not None
+
+
+@pytest.mark.asyncio
+async def test_graduate_program_associative_institutions_and_filters(
+    client, session, institution_factory, graduate_program_factory
+):
+    ufba = await institution_factory(
+        name='Universidade Federal da Bahia', acronym='UFBA'
+    )
+    uneb = await institution_factory(
+        name='Universidade do Estado da Bahia', acronym='UNEB'
+    )
+    other = await institution_factory(
+        name='Universidade Estadual de Santa Cruz', acronym='UESC'
+    )
+    gp = await graduate_program_factory(
+        name='Difusão do Conhecimento',
+        acronym='DMMDC',
+        institution_id=ufba.id,
+        is_associative=True,
+    )
+    session.add_all([
+        GraduateProgramInstitution(
+            graduate_program_id=gp.graduate_program_id,
+            institution_id=ufba.id,
+            ies_code='4354',
+            name='UNIVERSIDADE FEDERAL DA BAHIA',
+            acronym='UFBA',
+            is_headquarters=True,
+            email='dmmdc@ufba.br',
+            phone='(71) 32837287',
+            site='http://ufba.br',
+        ),
+        GraduateProgramInstitution(
+            graduate_program_id=gp.graduate_program_id,
+            institution_id=uneb.id,
+            ies_code='3870',
+            name='UNIVERSIDADE DO ESTADO DA BAHIA',
+            acronym='UNEB',
+            is_headquarters=False,
+            email='dmmdc@ufba.br',
+            phone='(71) 36345370',
+            site='http://uneb.br',
+        ),
+        GraduateProgramInstitution(
+            graduate_program_id=gp.graduate_program_id,
+            institution_id=None,
+            ies_code='5227',
+            name='LABORATÓRIO NACIONAL DE COMPUTAÇÃO CIENTÍFICA',
+            acronym='LNCC',
+            is_headquarters=False,
+            email='dmmdc@ufba.br',
+            phone='(24) 22336024',
+            site='http://lncc.br',
+        ),
+    ])
+    await session.commit()
+
+    # Filtro por associada (UNEB) retorna o programa cuja sede é UFBA
+    res_uneb = client.get(
+        f'/v2/graduate-program?institution_id={uneb.id}&facets=institution'
+    )
+    assert res_uneb.status_code == HTTPStatus.OK
+    body_uneb = res_uneb.json()
+    assert len(body_uneb['data']) == 1
+    item = body_uneb['data'][0]
+    assert item['is_associative'] is True
+    assert item['headquarters']['acronym'] == 'UFBA'
+    assert item['headquarters']['is_partner'] is True
+    assert item['headquarters']['email'] is None  # omitido na listagem
+    assert [p['acronym'] for p in item['partner_institutions']] == [
+        'LNCC',
+        'UNEB',
+    ]
+    assert item['partner_institutions'][0]['is_partner'] is False
+    assert item['partner_institutions'][0]['id'] is None
+
+    # Faceta de instituição inclui UFBA e UNEB (e não UESC)
+    facet_ids = {
+        f['value'] for f in body_uneb['facets']['institution']['items']
+    }
+    assert {str(ufba.id), str(uneb.id)} <= facet_ids
+    assert str(other.id) not in facet_ids
+
+    # Contagem de programas na página da instituição inclui associada
+    uneb_detail = client.get(f'/v2/institution/{uneb.id}').json()['data']
+    assert uneb_detail['counts']['graduate_programs'] == 1
+
+    # Detalhe do programa inclui contatos por instituição associada
+    detail_resp = client.get(
+        f'/v2/graduate-program/{gp.graduate_program_id}'
+    )
+    detail = detail_resp.json()['data']
+    assert detail['headquarters']['phone'] == '(71) 32837287'
+    partners_by_acronym = {
+        p['acronym']: p for p in detail['partner_institutions']
+    }
+    assert partners_by_acronym['UNEB']['site'] == 'http://uneb.br'
+    assert partners_by_acronym['LNCC']['phone'] == '(24) 22336024'
+
+
+@pytest.mark.asyncio
+async def test_graduate_program_researchers_includes_unlinked_and_counts(
+    client,
+    session,
+    graduate_program_factory,
+    researcher_factory,
+):
+    gp = await graduate_program_factory(
+        name='Programa Híbrido', acronym='PHIB'
+    )
+    r_linked = await researcher_factory(
+        name='Docente Indexado', graduation='Doutorado'
+    )
+    session.add_all([
+        GraduateProgramMember(
+            graduate_program_id=gp.graduate_program_id,
+            name='Docente Indexado',
+            normalized_name='DOCENTEINDEXADO',
+            researcher_id=r_linked.id,
+            category='PERMANENTE',
+            ies_acronym='UFBA',
+        ),
+        GraduateProgramMember(
+            graduate_program_id=gp.graduate_program_id,
+            name='Docente Externo LNCC',
+            normalized_name='DOCENTEEXTERNOLNCC',
+            researcher_id=None,
+            category='COLABORADOR',
+            ies_acronym='LNCC',
+        ),
+    ])
+    await session.commit()
+
+    # Contagem no detalhe e na listagem reflete o total CAPES e os indexados
+    detail_resp = client.get(
+        f'/v2/graduate-program/{gp.graduate_program_id}'
+    )
+    detail = detail_resp.json()['data']
+    assert detail['counts']['researchers'] == 2
+    assert detail['counts']['researchers_linked'] == 1
+
+    # Endpoint dedicado lista ambos por padrão (indexados primeiro)
+    res_all = client.get(
+        f'/v2/graduate-program/{gp.graduate_program_id}/researchers'
+    )
+    assert res_all.status_code == HTTPStatus.OK
+    body_all = res_all.json()
+    assert body_all['counts'] == {'total': 2, 'linked': 1, 'unlinked': 1}
+    assert len(body_all['data']) == 2
+    assert body_all['data'][0]['is_linked'] is True
+    assert body_all['data'][0]['researcher']['id'] == str(r_linked.id)
+    assert body_all['data'][1]['is_linked'] is False
+    assert body_all['data'][1]['researcher'] is None
+    assert body_all['data'][1]['ies_acronym'] == 'LNCC'
+
+    # Switch only_linked=true filtra apenas indexados
+    res_linked = client.get(
+        f'/v2/graduate-program/{gp.graduate_program_id}/researchers'
+        '?only_linked=true'
+    )
+    assert res_linked.status_code == HTTPStatus.OK
+    body_linked = res_linked.json()
+    assert body_linked['counts'] == {'total': 2, 'linked': 1, 'unlinked': 1}
+    assert [d['name'] for d in body_linked['data']] == ['Docente Indexado']
+
+    # Busca textual q
+    res_q = client.get(
+        f'/v2/graduate-program/{gp.graduate_program_id}/researchers?q=LNCC'
+    )
+    assert [d['name'] for d in res_q.json()['data']] == [
+        'Docente Externo LNCC'
+    ]

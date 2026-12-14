@@ -12,6 +12,8 @@ from simcc.core.db.models.expertise import (
 from simcc.core.db.models.graduate_program import (
     GraduateProgram,
     GraduateProgramIndProd,
+    GraduateProgramInstitution,
+    GraduateProgramMember,
     GraduateProgramResearcher,
     GraduateProgramStudent,
     ResearchLinesPrograms,
@@ -122,6 +124,8 @@ __all__ = [
     'Foment',
     'GraduateProgram',
     'GraduateProgramIndProd',
+    'GraduateProgramInstitution',
+    'GraduateProgramMember',
     'GraduateProgramResearcher',
     'GraduateProgramStudent',
     'GreatAreaExpertise',
