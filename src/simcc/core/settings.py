@@ -19,6 +19,11 @@ class Settings(BaseSettings, extra='ignore'):
         ),
     )
 
+    # Exportação do construtor de tabelas
+    EXPORTS_DIR: str = 'data/dataset-exports'
+    EXPORTS_BASE_URL: Optional[str] = None
+    EXPORTS_TTL_HOURS: int = 24
+
     # Configurações de Cache (Redis)
     REDIS_URL: str = 'redis://localhost:6379/0'
     REDIS_ENABLED: bool = True
@@ -57,6 +62,11 @@ class Settings(BaseSettings, extra='ignore'):
     def storage_base_url(self) -> str:
         """Base pública usada para compor URLs de arquivos em storage."""
         base = self.STORAGE_URL or self.URL
+        return base.strip().rstrip('/')
+
+    @property
+    def exports_base_url(self) -> str:
+        base = self.EXPORTS_BASE_URL or self.storage_base_url
         return base.strip().rstrip('/')
 
     class Config:

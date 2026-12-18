@@ -1,30 +1,29 @@
 """Router do construtor de tabelas (`/v2/datasets`).
 
-Contrato em `docs/construtor-de-tabelas.md`. O download é STUB: entra na
-etapa de exportação.
+Contrato em `docs/construtor-de-tabelas.md`.
 """
 
 import time
-from http import HTTPStatus
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from fastapi.responses import FileResponse
 
-from simcc.core.dependencies import AsyncSession
+from simcc.core.dependencies import AsyncSession, get_settings
+from simcc.core.security import require_internal_api_key
+from simcc.core.settings import Settings
 from simcc.v2.dependencies import SearchCacheDep
-from simcc.v2.errors import ApiError
 from simcc.v2.schemas.dataset import (
     DatasetCatalog,
+    DatasetExportRequest,
+    DatasetExportResult,
     DatasetPreview,
     DatasetSpec,
 )
 from simcc.v2.schemas.envelope import ERROR_RESPONSES, DetailResponse
-from simcc.v2.services import dataset_service
+from simcc.v2.services import dataset_export_service, dataset_service
 from simcc.v2.services.meta import build_meta
 
 router = APIRouter(tags=['Dataset v2'])
-
-_NOT_READY = 'Construtor de tabelas ainda não implementado'
 
 
 @router.get(
@@ -70,5 +69,27 @@ async def preview_dataset(
     },
     summary='Download de uma exportação (válido por 24 h)',
 )
-async def download_dataset_export(token: str) -> FileResponse:
-    raise ApiError(HTTPStatus.NOT_IMPLEMENTED, _NOT_READY)
+async def download_dataset_export(
+    token: str, settings: Settings = Depends(get_settings)
+) -> FileResponse:
+    path, file_name, ext = dataset_export_service.find_export(token, settings)
+    return FileResponse(
+        path,
+        media_type=dataset_export_service.MEDIA_TYPES[ext],
+        filename=file_name,
+        content_disposition_type='attachment',
+    )
+
+
+@router.post(
+    '/internal/datasets/exports',
+    response_model=DatasetExportResult,
+    include_in_schema=False,
+    dependencies=[Depends(require_internal_api_key)],
+)
+async def create_dataset_export(
+    session: AsyncSession,
+    request: DatasetExportRequest,
+    settings: Settings = Depends(get_settings),
+) -> DatasetExportResult:
+    return await dataset_export_service.export(session, request, settings)

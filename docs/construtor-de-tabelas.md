@@ -35,7 +35,8 @@ Maria ──GET catálogo / POST prévia──▶ simcc-back ──▶ bloco `da
 | `invalid_column` | 422 | Chave fora do catálogo ou incompatível com o grão/tipo. `details[].field = "columns"`, `details[].input` = chave recusada, `message` lista as válidas |
 | `invalid_filter` | 422 | Filtro que não vale no grão (ex.: `qualis` fora de `production` + `article`) |
 | `too_many_rows_for_xlsx` | 422 | XLSX com mais de 100 mil linhas. A mensagem sugere CSV ou Parquet |
-| `not_found` | 404 | Download inexistente ou expirado |
+| `query_timeout` | 504 | Consulta passou do `statement_timeout` (10 s na prévia, 120 s na exportação) |
+| `not_found` | 404 | Download inexistente, expirado ou token fora do padrão |
 
 ### Exemplo
 
@@ -77,7 +78,7 @@ Avisos que acompanham cada grão (catálogo, prévia, LEIA-ME):
 | `acronym` | Sigla | string | P I | |
 | `lattes_id` | ID Lattes | string | R | Sempre texto (16 dígitos) |
 | `orcid` | ORCID | string | R | |
-| `graduation` | Maior titulação | string | R | |
+| `graduation` | Maior titulação | string | R | Opções do filtro vêm do banco |
 | `classification` | Classificação | string | R | |
 | `institutions` | Instituições | list | R X | Siglas |
 | `graduate_programs` | Programas de pós-graduação | list | R X | Via `graduate_program_member` em R |
@@ -87,8 +88,8 @@ Avisos que acompanham cada grão (catálogo, prévia, LEIA-ME):
 | `collections` | Coleções | list | R | `simcc`, `fomento` |
 | `lattes_updated_at` | Atualização do Lattes | date | R | |
 | `institution` | Instituição (sede) | string | P G | |
-| `area` | Área | string | P G | |
-| `modality` | Modalidade | string | P | |
+| `area` | Área | string | P G | Opções do filtro vêm do banco (grande área) |
+| `modality` | Modalidade | string | P | Opções do filtro vêm do banco (modalidade de bolsa) |
 | `rating` | Conceito CAPES | string | P | |
 | `code` | Código CAPES | string | P | |
 | `members_total` | Membros | integer | P I G | P: corpo docente CAPES |
@@ -102,7 +103,7 @@ Avisos que acompanham cada grão (catálogo, prévia, LEIA-ME):
 | `magazine` | Periódico | string | X (article) | |
 | `issn` | ISSN | string | X (article) | Texto |
 | `jcr` | JCR | string | X (article) | |
-| `citations` | Citações | integer | X (article) | OpenAlex |
+| `citations` | Citações | integer | X (article) | OpenAlex. A chave `citations` vale em R P I G (soma, ver Métricas) e em X só para `article` |
 | `isbn` | ISBN | string | X (book, book_chapter, event_work) | Texto |
 | `publisher` | Editora | string | X (book, book_chapter) | |
 | `book_title` | Livro | string | X (book_chapter) | |
@@ -168,6 +169,9 @@ Campos de `DatasetFilters`. `collection` é obrigatório (padrão `["simcc"]`): 
 | `EXPORTS_TTL_HOURS` | `24` | Validade dos arquivos |
 
 - Prévia: `statement_timeout` de 10 s e cache no Redis pelo hash da spec. Exportação: 120 s.
-- Limpeza dos arquivos vencidos a cada exportação. O download confere a idade e responde 404 depois do prazo.
+- Arquivo: `<token>.<xlsx|zip|parquet>` mais `<token>.json` (nome legível, formato, data). Token: `secrets.token_urlsafe(24)`; o download só aceita `^[A-Za-z0-9_-]{16,64}$`.
+- XLSX: a consulta lê no máximo 100 mil + 1 linhas; passou disso, 422 `too_many_rows_for_xlsx` sem gravar nada.
+- O link é `<EXPORTS_BASE_URL ou URL sem barra final>/v2/datasets/exports/<token>`.
+- Limpeza dos arquivos vencidos (e dos `.json`) a cada exportação. O download confere a idade e responde 404 depois do prazo.
 - Produção: volume nomeado `simcc_dataset_exports:/app/data/dataset-exports` no serviço `api`, para sobreviver ao `--force-recreate`.
 - Nginx: `proxy_read_timeout 180s` em `/simcc/admin/datasets/`. O download passa pelo bloco `/simcc/api/` atual.

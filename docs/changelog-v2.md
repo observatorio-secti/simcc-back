@@ -10,7 +10,8 @@ Toda mudança de contrato altera esse arquivo e aparece no diff do PR (teste `te
 
 - `GET /v2/datasets/catalog`: grãos (`researcher`, `graduate_program`, `institution`, `research_group`, `production`), colunas (chave, rótulo, definição, grupo, papel, tipo, grãos e tipos aceitos), filtros, formatos (`xlsx` com teto de 100 mil linhas, `csv`, `parquet`) e coleções (`simcc`, `fomento`). Os filtros `graduation`, `area` e `modality` trazem as opções vindas do banco.
 - `POST /v2/datasets/preview`: recebe uma `DatasetSpec` e devolve até 50 linhas, `total_rows` e os avisos do grão. Métricas vêm das `mv_canonical_*` e respeitam a janela de anos. Nos grãos coletivos, cada produção conta uma vez por linha (`COUNT(DISTINCT canonical_id)`). Timeout de 10 s (504 `query_timeout`) e cache pelo hash da spec.
-- `GET /v2/datasets/exports/{token}`: download do arquivo exportado, válido por 24 h (etapa de exportação; o endpoint interno de geração fica fora do OpenAPI).
+- `GET /v2/datasets/exports/{token}`: download do arquivo exportado (`attachment`, nome legível), válido por 24 h. 404 `not_found` se não existir, expirou ou o token for inválido.
+- `POST /v2/internal/datasets/exports` (fora do OpenAPI, protegido por `X-Internal-API-Key`): gera XLSX, CSV (ZIP) ou Parquet e devolve `url`, `file_name`, `rows`, `size_bytes`, `expires_at` e `data_as_of`. XLSX acima de 100 mil linhas responde 422 `too_many_rows_for_xlsx`. Consulta acima de 120 s responde 504 `query_timeout`.
 - Erros 422 novos: `invalid_column` (um detalhe por chave recusada, com a lista das válidas) e `invalid_filter` (ex.: `qualis` fora de `production` + `article`).
 
 ## 2026-12-14 — Programas multi-instituição e corpo docente completo
