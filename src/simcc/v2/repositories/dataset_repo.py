@@ -31,6 +31,7 @@ from sqlalchemy import (
     null,
     or_,
     select,
+    text,
     true,
 )
 from sqlalchemy.dialects.postgresql import JSONB, aggregate_order_by, array
@@ -702,6 +703,11 @@ async def fetch(
 ) -> tuple[list[dict[str, CellValue]], int]:
     """Linhas (listas como `list[str]`, datas ISO) e total de linhas."""
     compiled = compile_dataset(spec, columns, limit)
+    if spec.grain != 'production':
+        # O Postgres estima 1 linha para `unnest(researcher_ids)` agrupado
+        # e escolhe nested loop contra milhares de entidades (14 s em vez
+        # de 1 s no banco real). Hash join é sempre o plano certo aqui.
+        await session.execute(text('SET LOCAL enable_nestloop = off'))
     total = (await session.execute(compiled.count)).scalar_one()
     result = await session.execute(compiled.rows)
     rows = [
