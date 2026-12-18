@@ -1,11 +1,29 @@
 """Envelopes comuns das respostas v2: meta, detalhe e erro."""
 
 from datetime import datetime
-from typing import Any, Generic, Optional, TypeVar
+from typing import Any, Generic, Literal, Optional, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
 T = TypeVar('T')
+
+FreshnessCadence = Literal['daily', 'monthly', 'semiannual', 'manual']
+
+
+class SourceFreshness(BaseModel):
+    """Frescor de uma plataforma externa (coleta e atualização)."""
+
+    label: str
+    cadence: FreshnessCadence
+    collected_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
+
+
+class FreshnessData(BaseModel):
+    """Snapshot consolidado de frescor das plataformas e do banco."""
+
+    published_at: Optional[datetime] = None
+    sources: dict[str, SourceFreshness] = Field(default_factory=dict)
 
 
 class Meta(BaseModel):
@@ -17,6 +35,38 @@ class Meta(BaseModel):
                     'cached': False,
                     'timestamp': '2026-11-20T14:00:00Z',
                     'data_as_of': '2026-11-20T03:00:00Z',
+                    'sources': {
+                        'lattes': {
+                            'label': 'Lattes (CNPq)',
+                            'cadence': 'daily',
+                            'collected_at': '2026-11-20T01:30:00Z',
+                            'updated_at': '2026-11-20T03:00:00Z',
+                        },
+                        'capes': {
+                            'label': 'CAPES',
+                            'cadence': 'monthly',
+                            'collected_at': '2026-11-01T02:00:00Z',
+                            'updated_at': '2026-11-01T04:00:00Z',
+                        },
+                        'openalex': {
+                            'label': 'OpenAlex',
+                            'cadence': 'daily',
+                            'collected_at': '2026-11-20T02:15:00Z',
+                            'updated_at': '2026-11-20T03:00:00Z',
+                        },
+                        'qualis': {
+                            'label': 'Qualis',
+                            'cadence': 'semiannual',
+                            'collected_at': '2026-07-01T00:00:00Z',
+                            'updated_at': '2026-07-02T03:00:00Z',
+                        },
+                        'foment': {
+                            'label': 'Fomento',
+                            'cadence': 'manual',
+                            'collected_at': '2026-10-15T12:00:00Z',
+                            'updated_at': '2026-10-15T14:00:00Z',
+                        },
+                    },
                 }
             ]
         }
@@ -30,6 +80,13 @@ class Meta(BaseModel):
         description=(
             'Última atualização dos dados de busca (refresh das visões '
             'materializadas)'
+        ),
+    )
+    sources: Optional[dict[str, SourceFreshness]] = Field(
+        None,
+        description=(
+            'Frescor por plataforma externa (coleta vs. atualização no '
+            'banco de leitura)'
         ),
     )
 
