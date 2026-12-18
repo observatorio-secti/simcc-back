@@ -10173,6 +10173,7 @@
     },
     "/datasets/catalog": {
       "get": {
+        "description": "Grãos, colunas, filtros, formatos e coleções aceitos.",
         "operationId": "get_dataset_catalog_datasets_catalog_get",
         "responses": {
           "200": {
@@ -10259,6 +10260,7 @@
     },
     "/datasets/preview": {
       "post": {
+        "description": "Prévia com até 50 linhas e o total. Timeout de 10 s.",
         "operationId": "preview_dataset_datasets_preview_post",
         "requestBody": {
           "content": {

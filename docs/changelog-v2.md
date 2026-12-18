@@ -4,6 +4,15 @@ O contrato publicado é o `/v2/openapi.json`, versionado em [`openapi-v2.json`](
 
 Toda mudança de contrato altera esse arquivo e aparece no diff do PR (teste `tests/v2/unit/test_openapi_contract.py`).
 
+## 2026-12-19 — Construtor de tabelas (`/v2/datasets`)
+
+### Acréscimos (não quebram)
+
+- `GET /v2/datasets/catalog`: grãos (`researcher`, `graduate_program`, `institution`, `research_group`, `production`), colunas (chave, rótulo, definição, grupo, papel, tipo, grãos e tipos aceitos), filtros, formatos (`xlsx` com teto de 100 mil linhas, `csv`, `parquet`) e coleções (`simcc`, `fomento`). Os filtros `graduation`, `area` e `modality` trazem as opções vindas do banco.
+- `POST /v2/datasets/preview`: recebe uma `DatasetSpec` e devolve até 50 linhas, `total_rows` e os avisos do grão. Métricas vêm das `mv_canonical_*` e respeitam a janela de anos. Nos grãos coletivos, cada produção conta uma vez por linha (`COUNT(DISTINCT canonical_id)`). Timeout de 10 s (504 `query_timeout`) e cache pelo hash da spec.
+- `GET /v2/datasets/exports/{token}`: download do arquivo exportado, válido por 24 h (etapa de exportação; o endpoint interno de geração fica fora do OpenAPI).
+- Erros 422 novos: `invalid_column` (um detalhe por chave recusada, com a lista das válidas) e `invalid_filter` (ex.: `qualis` fora de `production` + `article`).
+
 ## 2026-12-14 — Programas multi-instituição e corpo docente completo
 
 ### Acréscimos (não quebram)

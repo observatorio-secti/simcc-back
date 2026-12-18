@@ -1,14 +1,17 @@
 """Router do construtor de tabelas (`/v2/datasets`).
 
-Contrato em `docs/construtor-de-tabelas.md`. STUB: as implementações
-entram na etapa seguinte; as assinaturas e os modelos são o contrato.
+Contrato em `docs/construtor-de-tabelas.md`. O download é STUB: entra na
+etapa de exportação.
 """
 
+import time
 from http import HTTPStatus
 
 from fastapi import APIRouter
 from fastapi.responses import FileResponse
 
+from simcc.core.dependencies import AsyncSession
+from simcc.v2.dependencies import SearchCacheDep
 from simcc.v2.errors import ApiError
 from simcc.v2.schemas.dataset import (
     DatasetCatalog,
@@ -16,6 +19,8 @@ from simcc.v2.schemas.dataset import (
     DatasetSpec,
 )
 from simcc.v2.schemas.envelope import ERROR_RESPONSES, DetailResponse
+from simcc.v2.services import dataset_service
+from simcc.v2.services.meta import build_meta
 
 router = APIRouter(tags=['Dataset v2'])
 
@@ -28,8 +33,15 @@ _NOT_READY = 'Construtor de tabelas ainda não implementado'
     responses=ERROR_RESPONSES,
     summary='Catálogo de grãos, colunas, filtros e formatos',
 )
-async def get_dataset_catalog() -> DetailResponse[DatasetCatalog]:
-    raise ApiError(HTTPStatus.NOT_IMPLEMENTED, _NOT_READY)
+async def get_dataset_catalog(
+    session: AsyncSession,
+) -> DetailResponse[DatasetCatalog]:
+    """Grãos, colunas, filtros, formatos e coleções aceitos."""
+    start = time.perf_counter()
+    return DetailResponse[DatasetCatalog](
+        data=await dataset_service.get_catalog(session),
+        meta=await build_meta(session, start),
+    )
 
 
 @router.post(
@@ -39,9 +51,14 @@ async def get_dataset_catalog() -> DetailResponse[DatasetCatalog]:
     summary='Prévia da tabela (até 50 linhas e o total)',
 )
 async def preview_dataset(
-    spec: DatasetSpec,
+    session: AsyncSession, cache: SearchCacheDep, spec: DatasetSpec
 ) -> DetailResponse[DatasetPreview]:
-    raise ApiError(HTTPStatus.NOT_IMPLEMENTED, _NOT_READY)
+    """Prévia com até 50 linhas e o total. Timeout de 10 s."""
+    start = time.perf_counter()
+    data, cached = await dataset_service.preview(session, cache, spec)
+    return DetailResponse[DatasetPreview](
+        data=data, meta=await build_meta(session, start, cached=cached)
+    )
 
 
 @router.get(
