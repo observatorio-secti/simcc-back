@@ -4,6 +4,7 @@ from simcc.v2.errors import register_error_handlers
 from simcc.v2.routers import (
     analytics,
     dataset,
+    freshness,
     graduate_program,
     indicators,
     institution,
@@ -21,6 +22,7 @@ v2_app = FastAPI(
 register_error_handlers(v2_app)
 
 v2_app.include_router(analytics.router)
+v2_app.include_router(freshness.router)
 v2_app.include_router(researcher.router)
 v2_app.include_router(institution.router)
 v2_app.include_router(graduate_program.router)

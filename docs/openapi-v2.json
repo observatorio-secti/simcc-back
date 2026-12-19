@@ -2748,6 +2748,22 @@
         "title": "DetailResponse[EventWorkDetail]",
         "type": "object"
       },
+      "DetailResponse_FreshnessData_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/FreshnessData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "DetailResponse[FreshnessData]",
+        "type": "object"
+      },
       "DetailResponse_GeneralMetrics_": {
         "properties": {
           "data": {
@@ -4341,6 +4357,32 @@
           }
         },
         "title": "Foment",
+        "type": "object"
+      },
+      "FreshnessData": {
+        "description": "Snapshot consolidado de frescor das plataformas e do banco.",
+        "properties": {
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "sources": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SourceFreshness"
+            },
+            "title": "Sources",
+            "type": "object"
+          }
+        },
+        "title": "FreshnessData",
         "type": "object"
       },
       "GeneralMetrics": {
@@ -6659,6 +6701,38 @@
           {
             "cached": false,
             "data_as_of": "2026-11-20T03:00:00Z",
+            "sources": {
+              "capes": {
+                "cadence": "monthly",
+                "collected_at": "2026-11-01T02:00:00Z",
+                "label": "CAPES",
+                "updated_at": "2026-11-01T04:00:00Z"
+              },
+              "foment": {
+                "cadence": "manual",
+                "collected_at": "2026-10-15T12:00:00Z",
+                "label": "Fomento",
+                "updated_at": "2026-10-15T14:00:00Z"
+              },
+              "lattes": {
+                "cadence": "daily",
+                "collected_at": "2026-11-20T01:30:00Z",
+                "label": "Lattes (CNPq)",
+                "updated_at": "2026-11-20T03:00:00Z"
+              },
+              "openalex": {
+                "cadence": "daily",
+                "collected_at": "2026-11-20T02:15:00Z",
+                "label": "OpenAlex",
+                "updated_at": "2026-11-20T03:00:00Z"
+              },
+              "qualis": {
+                "cadence": "semiannual",
+                "collected_at": "2026-07-01T00:00:00Z",
+                "label": "Qualis",
+                "updated_at": "2026-07-02T03:00:00Z"
+              }
+            },
             "timestamp": "2026-11-20T14:00:00Z",
             "took_ms": 42
           }
@@ -6681,6 +6755,21 @@
             ],
             "description": "Última atualização dos dados de busca (refresh das visões materializadas)",
             "title": "Data As Of"
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/SourceFreshness"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Frescor por plataforma externa (coleta vs. atualização no banco de leitura)",
+            "title": "Sources"
           },
           "timestamp": {
             "description": "Momento da resposta (UTC)",
@@ -9848,6 +9937,55 @@
         "title": "Sort",
         "type": "object"
       },
+      "SourceFreshness": {
+        "description": "Frescor de uma plataforma externa (coleta e atualização).",
+        "properties": {
+          "cadence": {
+            "enum": [
+              "daily",
+              "monthly",
+              "semiannual",
+              "manual"
+            ],
+            "title": "Cadence",
+            "type": "string"
+          },
+          "collected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collected At"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "label",
+          "cadence"
+        ],
+        "title": "SourceFreshness",
+        "type": "object"
+      },
       "Suggestion": {
         "properties": {
           "frequency": {
@@ -10307,6 +10445,28 @@
         "summary": "Prévia da tabela (até 50 linhas e o total)",
         "tags": [
           "Dataset v2"
+        ]
+      }
+    },
+    "/freshness": {
+      "get": {
+        "description": "Retorna o frescor consolidado das plataformas e do banco.",
+        "operationId": "get_freshness_freshness_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailResponse_FreshnessData_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Frescor dos dados por plataforma",
+        "tags": [
+          "Freshness"
         ]
       }
     },
