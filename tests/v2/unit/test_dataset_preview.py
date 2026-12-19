@@ -373,6 +373,22 @@ async def test_invalid_filter_returns_envelope(client, world):
 
 
 @pytest.mark.asyncio
+async def test_unknown_qualis_stratum_returns_invalid_filter(client, world):
+    response = _post(
+        client,
+        grain='production',
+        kind='article',
+        columns=['title'],
+        filters={'qualis': ['A1', 'Z9']},
+    )
+
+    assert response.status_code == HTTPStatus.UNPROCESSABLE_ENTITY
+    error = response.json()['error']
+    assert error['code'] == 'invalid_filter'
+    assert error['details'][0]['input'] == ['Z9']
+
+
+@pytest.mark.asyncio
 async def test_malformed_spec_is_validation_error(client):
     response = _post(client, grain='production', columns=['title'])
 

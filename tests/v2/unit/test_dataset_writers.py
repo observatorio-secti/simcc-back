@@ -67,7 +67,7 @@ def rows():
         },
         {
             'lattes_id': '0000000000000001',
-            'name': 'Maria',
+            'name': '\tMaria',
             'n': None,
             'areas': [],
             'born': '1990-05-06',
@@ -140,7 +140,7 @@ def test_xlsx_escapa_formula(tmp_path, about, rows):
     path = write_dataset(rows, about, 'xlsx', tmp_path, 'tok')
     dados, _ = _xlsx_sheets(path)['Dados']
     assert dados[1][1] == "'=SOMA(1)"
-    assert dados[2][1] == 'Maria'
+    assert dados[2][1] == "'\tMaria"
     with zipfile.ZipFile(path) as zf:
         assert b'<f>' not in zf.read('xl/worksheets/sheet1.xml')
 
@@ -172,7 +172,7 @@ def test_csv_lattes_id_listas_e_escape(tmp_path, about, rows):
         text = zf.read('dados.csv').decode('utf-8-sig')
     df = pl.read_csv(io.StringIO(text), separator=';', infer_schema=False)
     assert df['ID Lattes'].to_list() == [LATTES, '0000000000000001']
-    assert df['Nome'].to_list() == ["'=SOMA(1)", 'Maria']
+    assert df['Nome'].to_list() == ["'=SOMA(1)", "'\tMaria"]
     assert df['Áreas'][0] == 'Saúde; Exatas'
     assert df['Nascimento'].to_list() == ['1980-01-02', '1990-05-06']
 

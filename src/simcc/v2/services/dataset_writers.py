@@ -23,7 +23,7 @@ from simcc.v2.schemas.dataset import (
 )
 
 LIST_SEPARATOR = '; '
-_FORMULA_REGEX = r'^[=+\-@]'
+_FORMULA_REGEX = r'^[=+\-@\t\r]'
 
 _GRAIN_SLUGS = {
     'researcher': 'pesquisadores',
@@ -54,6 +54,14 @@ _FIXED_RULES = [
         '"fomento" são os bolsistas fornecidos pela Fapesb.'
     ),
     'O vínculo com programa vem do corpo docente oficial da CAPES.',
+    (
+        'Células que começam com =, +, - ou @ recebem um apóstrofo '
+        'na frente, para não virarem fórmula.'
+    ),
+    (
+        'CSV no Excel: importe a coluna lattes_id como texto. '
+        'Aberto direto, o Excel corta os 16 dígitos.'
+    ),
 ]
 
 

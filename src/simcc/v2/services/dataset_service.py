@@ -63,6 +63,22 @@ def validate_spec(spec: DatasetSpec) -> list[CatalogColumn]:
                 )
             ],
         )
+    unknown = sorted(set(spec.filters.qualis) - set(catalog.QUALIS_STRATA))
+    if unknown:
+        raise ApiError(
+            HTTPStatus.UNPROCESSABLE_CONTENT,
+            f'Estratos Qualis inválidos: {", ".join(unknown)}. '
+            f'Válidos: {", ".join(catalog.QUALIS_STRATA)}.',
+            code='invalid_filter',
+            details=[
+                ErrorDetail(
+                    field='filters.qualis',
+                    message='Estrato desconhecido',
+                    type='invalid_filter',
+                    input=unknown,
+                )
+            ],
+        )
     refused = [
         key
         for key in spec.columns
