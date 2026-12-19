@@ -1,13 +1,11 @@
 from datetime import datetime
-from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, select, update
 
 from simcc.core.db.database import get_async_session
-from simcc.core.dependencies import get_settings
-from simcc.core.settings import Settings
+from simcc.core.security import require_internal_api_key
 from simcc.data_consistency.metrics import get_initial_metrics
 from simcc.data_consistency.models import DataConsistencyResult, DataLoadRun
 from simcc.data_consistency.schemas import (
@@ -31,22 +29,6 @@ router = APIRouter(prefix='/data-consistency', tags=['Data Consistency'])
 internal_router = APIRouter(
     prefix='/internal/data-consistency', tags=['Data Consistency - Internal']
 )
-
-
-def _require_internal_api_key(
-    api_key: Annotated[str | None, Header(alias='X-Internal-API-Key')] = None,
-    settings: Settings = Depends(get_settings),
-) -> None:
-    if not settings.INTERNAL_API_KEY:
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail='Internal API key is not configured',
-        )
-    if api_key != settings.INTERNAL_API_KEY:
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail='Invalid internal API key',
-        )
 
 
 @router.get('/latest', response_model=LatestReportResponse)
@@ -169,7 +151,7 @@ async def get_latest_loads(session=Depends(get_async_session)):
 @internal_router.post(
     '/loads',
     response_model=LoadRunResponse,
-    dependencies=[Depends(_require_internal_api_key)],
+    dependencies=[Depends(require_internal_api_key)],
 )
 async def start_load(
     request: StartLoadRequest,
@@ -195,7 +177,7 @@ async def start_load(
 @internal_router.post(
     '/loads/{load_id}/finish',
     response_model=list[ConsistencyResultResponse],
-    dependencies=[Depends(_require_internal_api_key)],
+    dependencies=[Depends(require_internal_api_key)],
 )
 async def finish_load(
     load_id: UUID,
@@ -238,7 +220,7 @@ async def finish_load(
 @internal_router.post(
     '/loads/{load_id}/fail',
     response_model=LoadRunResponse,
-    dependencies=[Depends(_require_internal_api_key)],
+    dependencies=[Depends(require_internal_api_key)],
 )
 async def fail_load(
     load_id: UUID,

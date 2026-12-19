@@ -1871,6 +1871,294 @@
         "title": "BrandSummary",
         "type": "object"
       },
+      "CatalogColumn": {
+        "properties": {
+          "description": {
+            "description": "Definição da coluna",
+            "title": "Description",
+            "type": "string"
+          },
+          "grains": {
+            "description": "Grãos que aceitam",
+            "items": {
+              "enum": [
+                "researcher",
+                "graduate_program",
+                "institution",
+                "research_group",
+                "production"
+              ],
+              "type": "string"
+            },
+            "title": "Grains",
+            "type": "array"
+          },
+          "group": {
+            "description": "Grupo para exibição",
+            "title": "Group",
+            "type": "string"
+          },
+          "key": {
+            "description": "Chave estável da coluna",
+            "title": "Key",
+            "type": "string"
+          },
+          "kinds": {
+            "description": "No grão `production`, tipos que aceitam (vazio = todos)",
+            "items": {
+              "enum": [
+                "article",
+                "book",
+                "book_chapter",
+                "software",
+                "patent",
+                "event",
+                "research_project",
+                "brand",
+                "guidance",
+                "report",
+                "magazine_text",
+                "event_work"
+              ],
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "label": {
+            "description": "Rótulo (cabeçalho do arquivo)",
+            "title": "Label",
+            "type": "string"
+          },
+          "notice": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Aviso específico",
+            "title": "Notice"
+          },
+          "role": {
+            "description": "Atributo ou métrica",
+            "enum": [
+              "attribute",
+              "metric"
+            ],
+            "title": "Role",
+            "type": "string"
+          },
+          "type": {
+            "description": "Tipo do valor",
+            "enum": [
+              "string",
+              "integer",
+              "number",
+              "list",
+              "date"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "description",
+          "group",
+          "role",
+          "type",
+          "grains"
+        ],
+        "title": "CatalogColumn",
+        "type": "object"
+      },
+      "CatalogFilter": {
+        "properties": {
+          "description": {
+            "description": "Explicação",
+            "title": "Description",
+            "type": "string"
+          },
+          "key": {
+            "description": "Campo em `DatasetFilters`",
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "description": "Rótulo",
+            "title": "Label",
+            "type": "string"
+          },
+          "options": {
+            "description": "Valores aceitos, quando a lista é fechada",
+            "items": {
+              "$ref": "#/components/schemas/CatalogOption"
+            },
+            "title": "Options",
+            "type": "array"
+          },
+          "type": {
+            "description": "Formato do valor",
+            "enum": [
+              "uuid_list",
+              "string_list",
+              "enum_list"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "description",
+          "type"
+        ],
+        "title": "CatalogFilter",
+        "type": "object"
+      },
+      "CatalogFormat": {
+        "properties": {
+          "description": {
+            "description": "Quando usar",
+            "title": "Description",
+            "type": "string"
+          },
+          "key": {
+            "description": "Formato",
+            "enum": [
+              "xlsx",
+              "csv",
+              "parquet"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "description": "Rótulo",
+            "title": "Label",
+            "type": "string"
+          },
+          "max_rows": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Teto de linhas",
+            "title": "Max Rows"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "description"
+        ],
+        "title": "CatalogFormat",
+        "type": "object"
+      },
+      "CatalogGrain": {
+        "properties": {
+          "description": {
+            "description": "O que é cada linha",
+            "title": "Description",
+            "type": "string"
+          },
+          "key": {
+            "description": "Chave do grão",
+            "enum": [
+              "researcher",
+              "graduate_program",
+              "institution",
+              "research_group",
+              "production"
+            ],
+            "title": "Key",
+            "type": "string"
+          },
+          "kinds": {
+            "description": "Tipos aceitos (só no grão `production`)",
+            "items": {
+              "enum": [
+                "article",
+                "book",
+                "book_chapter",
+                "software",
+                "patent",
+                "event",
+                "research_project",
+                "brand",
+                "guidance",
+                "report",
+                "magazine_text",
+                "event_work"
+              ],
+              "type": "string"
+            },
+            "title": "Kinds",
+            "type": "array"
+          },
+          "label": {
+            "description": "Rótulo",
+            "title": "Label",
+            "type": "string"
+          },
+          "notices": {
+            "description": "Avisos (deduplicação, coautoria, listas)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notices",
+            "type": "array"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "description"
+        ],
+        "title": "CatalogGrain",
+        "type": "object"
+      },
+      "CatalogOption": {
+        "properties": {
+          "description": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Explicação",
+            "title": "Description"
+          },
+          "label": {
+            "description": "Rótulo",
+            "title": "Label",
+            "type": "string"
+          },
+          "value": {
+            "description": "Valor aceito",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "value",
+          "label"
+        ],
+        "title": "CatalogOption",
+        "type": "object"
+      },
       "CatalogResponse": {
         "description": "Resposta da listagem de programas de pós-graduação.",
         "properties": {
@@ -1941,6 +2229,397 @@
         "title": "CityRef",
         "type": "object"
       },
+      "DatasetCatalog": {
+        "properties": {
+          "collections": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogOption"
+            },
+            "title": "Collections",
+            "type": "array"
+          },
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogColumn"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "filters": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogFilter"
+            },
+            "title": "Filters",
+            "type": "array"
+          },
+          "formats": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogFormat"
+            },
+            "title": "Formats",
+            "type": "array"
+          },
+          "grains": {
+            "items": {
+              "$ref": "#/components/schemas/CatalogGrain"
+            },
+            "title": "Grains",
+            "type": "array"
+          },
+          "max_columns": {
+            "default": 60,
+            "description": "Máximo de colunas",
+            "title": "Max Columns",
+            "type": "integer"
+          },
+          "preview_rows": {
+            "default": 50,
+            "description": "Linhas da prévia",
+            "title": "Preview Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "grains",
+          "columns",
+          "filters",
+          "formats",
+          "collections"
+        ],
+        "title": "DatasetCatalog",
+        "type": "object"
+      },
+      "DatasetColumnRef": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "type": {
+            "enum": [
+              "string",
+              "integer",
+              "number",
+              "list",
+              "date"
+            ],
+            "title": "Type",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "type"
+        ],
+        "title": "DatasetColumnRef",
+        "type": "object"
+      },
+      "DatasetFilters": {
+        "additionalProperties": false,
+        "description": "Filtros do conjunto. Listas combinam com OU; filtros diferentes, com E.\n\nFiltros de pesquisador definem quem entra: no grão `researcher`, as\nlinhas; nos grãos coletivos, os membros considerados nas métricas; no\ngrão `production`, os autores exigidos.",
+        "properties": {
+          "area": {
+            "description": "Grandes áreas do conhecimento",
+            "items": {
+              "type": "string"
+            },
+            "title": "Area",
+            "type": "array"
+          },
+          "city_code": {
+            "description": "Códigos IBGE dos municípios",
+            "items": {
+              "type": "string"
+            },
+            "title": "City Code",
+            "type": "array"
+          },
+          "collection": {
+            "description": "`simcc`: pesquisadores das instituições parceiras. `fomento`: bolsistas fornecidos pela Fapesb",
+            "items": {
+              "enum": [
+                "simcc",
+                "fomento"
+              ],
+              "type": "string"
+            },
+            "minItems": 1,
+            "title": "Collection",
+            "type": "array"
+          },
+          "graduate_program_id": {
+            "description": "Programas de pós-graduação (corpo docente oficial CAPES, `graduate_program_member`)",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Graduate Program Id",
+            "type": "array"
+          },
+          "graduation": {
+            "description": "Maior titulação",
+            "items": {
+              "type": "string"
+            },
+            "title": "Graduation",
+            "type": "array"
+          },
+          "identity_territory": {
+            "description": "Territórios de identidade (código SEI ou nome)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Identity Territory",
+            "type": "array"
+          },
+          "institution_id": {
+            "description": "Instituições de vínculo",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Institution Id",
+            "type": "array"
+          },
+          "modality": {
+            "description": "Modalidades de bolsa de fomento",
+            "items": {
+              "type": "string"
+            },
+            "title": "Modality",
+            "type": "array"
+          },
+          "qualis": {
+            "description": "Estratos Qualis (só no grão `production` com `kind=article`; 'SQ' = sem Qualis)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Qualis",
+            "type": "array"
+          },
+          "research_group_id": {
+            "description": "Grupos de pesquisa",
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Research Group Id",
+            "type": "array"
+          }
+        },
+        "title": "DatasetFilters",
+        "type": "object"
+      },
+      "DatasetPreview": {
+        "properties": {
+          "columns": {
+            "items": {
+              "$ref": "#/components/schemas/DatasetColumnRef"
+            },
+            "title": "Columns",
+            "type": "array"
+          },
+          "notices": {
+            "description": "Avisos do grão e das colunas",
+            "items": {
+              "type": "string"
+            },
+            "title": "Notices",
+            "type": "array"
+          },
+          "rows": {
+            "description": "Até 50 linhas, com as chaves de `columns`",
+            "items": {
+              "additionalProperties": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "integer"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "type": "object"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "spec": {
+            "$ref": "#/components/schemas/DatasetSpec"
+          },
+          "total_rows": {
+            "description": "Total de linhas do arquivo",
+            "title": "Total Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "spec",
+          "columns",
+          "rows",
+          "total_rows"
+        ],
+        "title": "DatasetPreview",
+        "type": "object"
+      },
+      "DatasetSort": {
+        "additionalProperties": false,
+        "properties": {
+          "key": {
+            "description": "Chave de uma coluna selecionada",
+            "title": "Key",
+            "type": "string"
+          },
+          "order": {
+            "default": "desc",
+            "description": "Direção",
+            "enum": [
+              "asc",
+              "desc"
+            ],
+            "title": "Order",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key"
+        ],
+        "title": "DatasetSort",
+        "type": "object"
+      },
+      "DatasetSpec": {
+        "additionalProperties": false,
+        "description": "O que exportar. Serializável na URL do front e no bloco da Maria.",
+        "properties": {
+          "columns": {
+            "description": "Chaves de colunas do catálogo, na ordem do arquivo",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 60,
+            "minItems": 1,
+            "title": "Columns",
+            "type": "array"
+          },
+          "filters": {
+            "$ref": "#/components/schemas/DatasetFilters"
+          },
+          "grain": {
+            "description": "O que é cada linha",
+            "enum": [
+              "researcher",
+              "graduate_program",
+              "institution",
+              "research_group",
+              "production"
+            ],
+            "title": "Grain",
+            "type": "string"
+          },
+          "kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "article",
+                  "book",
+                  "book_chapter",
+                  "software",
+                  "patent",
+                  "event",
+                  "research_project",
+                  "brand",
+                  "guidance",
+                  "report",
+                  "magazine_text",
+                  "event_work"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tipo de produção (obrigatório no grão `production`)",
+            "title": "Kind"
+          },
+          "sort": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DatasetSort"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "window": {
+            "$ref": "#/components/schemas/DatasetWindow"
+          }
+        },
+        "required": [
+          "grain",
+          "columns"
+        ],
+        "title": "DatasetSpec",
+        "type": "object"
+      },
+      "DatasetWindow": {
+        "additionalProperties": false,
+        "description": "Janela de anos das métricas (e das linhas no grão `production`).",
+        "properties": {
+          "year_end": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1900.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ano final (inclusive)",
+            "title": "Year End"
+          },
+          "year_start": {
+            "anyOf": [
+              {
+                "maximum": 2100.0,
+                "minimum": 1900.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Ano inicial (inclusive)",
+            "title": "Year Start"
+          }
+        },
+        "title": "DatasetWindow",
+        "type": "object"
+      },
       "DetailResponse_ArticleDetail_": {
         "properties": {
           "data": {
@@ -2005,6 +2684,38 @@
         "title": "DetailResponse[BrandDetail]",
         "type": "object"
       },
+      "DetailResponse_DatasetCatalog_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DatasetCatalog"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "DetailResponse[DatasetCatalog]",
+        "type": "object"
+      },
+      "DetailResponse_DatasetPreview_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/DatasetPreview"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "DetailResponse[DatasetPreview]",
+        "type": "object"
+      },
       "DetailResponse_EventDetail_": {
         "properties": {
           "data": {
@@ -2035,6 +2746,22 @@
           "meta"
         ],
         "title": "DetailResponse[EventWorkDetail]",
+        "type": "object"
+      },
+      "DetailResponse_FreshnessData_": {
+        "properties": {
+          "data": {
+            "$ref": "#/components/schemas/FreshnessData"
+          },
+          "meta": {
+            "$ref": "#/components/schemas/Meta"
+          }
+        },
+        "required": [
+          "data",
+          "meta"
+        ],
+        "title": "DetailResponse[FreshnessData]",
         "type": "object"
       },
       "DetailResponse_GeneralMetrics_": {
@@ -3630,6 +4357,32 @@
           }
         },
         "title": "Foment",
+        "type": "object"
+      },
+      "FreshnessData": {
+        "description": "Snapshot consolidado de frescor das plataformas e do banco.",
+        "properties": {
+          "published_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Published At"
+          },
+          "sources": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/SourceFreshness"
+            },
+            "title": "Sources",
+            "type": "object"
+          }
+        },
+        "title": "FreshnessData",
         "type": "object"
       },
       "GeneralMetrics": {
@@ -5948,6 +6701,38 @@
           {
             "cached": false,
             "data_as_of": "2026-11-20T03:00:00Z",
+            "sources": {
+              "capes": {
+                "cadence": "monthly",
+                "collected_at": "2026-11-01T02:00:00Z",
+                "label": "CAPES",
+                "updated_at": "2026-11-01T04:00:00Z"
+              },
+              "foment": {
+                "cadence": "manual",
+                "collected_at": "2026-10-15T12:00:00Z",
+                "label": "Fomento",
+                "updated_at": "2026-10-15T14:00:00Z"
+              },
+              "lattes": {
+                "cadence": "daily",
+                "collected_at": "2026-11-20T01:30:00Z",
+                "label": "Lattes (CNPq)",
+                "updated_at": "2026-11-20T03:00:00Z"
+              },
+              "openalex": {
+                "cadence": "daily",
+                "collected_at": "2026-11-20T02:15:00Z",
+                "label": "OpenAlex",
+                "updated_at": "2026-11-20T03:00:00Z"
+              },
+              "qualis": {
+                "cadence": "semiannual",
+                "collected_at": "2026-07-01T00:00:00Z",
+                "label": "Qualis",
+                "updated_at": "2026-07-02T03:00:00Z"
+              }
+            },
             "timestamp": "2026-11-20T14:00:00Z",
             "took_ms": 42
           }
@@ -5970,6 +6755,21 @@
             ],
             "description": "Última atualização dos dados de busca (refresh das visões materializadas)",
             "title": "Data As Of"
+          },
+          "sources": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/components/schemas/SourceFreshness"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Frescor por plataforma externa (coleta vs. atualização no banco de leitura)",
+            "title": "Sources"
           },
           "timestamp": {
             "description": "Momento da resposta (UTC)",
@@ -9137,6 +9937,55 @@
         "title": "Sort",
         "type": "object"
       },
+      "SourceFreshness": {
+        "description": "Frescor de uma plataforma externa (coleta e atualização).",
+        "properties": {
+          "cadence": {
+            "enum": [
+              "daily",
+              "monthly",
+              "semiannual",
+              "manual"
+            ],
+            "title": "Cadence",
+            "type": "string"
+          },
+          "collected_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Collected At"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "required": [
+          "label",
+          "cadence"
+        ],
+        "title": "SourceFreshness",
+        "type": "object"
+      },
       "Suggestion": {
         "properties": {
           "frequency": {
@@ -9457,6 +10306,167 @@
         "summary": "Get Analytics Pages",
         "tags": [
           "Analytics v2"
+        ]
+      }
+    },
+    "/datasets/catalog": {
+      "get": {
+        "description": "Grãos, colunas, filtros, formatos e coleções aceitos.",
+        "operationId": "get_dataset_catalog_datasets_catalog_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailResponse_DatasetCatalog_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Recurso não encontrado"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Parâmetros inválidos"
+          }
+        },
+        "summary": "Catálogo de grãos, colunas, filtros e formatos",
+        "tags": [
+          "Dataset v2"
+        ]
+      }
+    },
+    "/datasets/exports/{token}": {
+      "get": {
+        "operationId": "download_dataset_export_datasets_exports__token__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Arquivo exportado (attachment)"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Recurso não encontrado"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Parâmetros inválidos"
+          }
+        },
+        "summary": "Download de uma exportação (válido por 24 h)",
+        "tags": [
+          "Dataset v2"
+        ]
+      }
+    },
+    "/datasets/preview": {
+      "post": {
+        "description": "Prévia com até 50 linhas e o total. Timeout de 10 s.",
+        "operationId": "preview_dataset_datasets_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DatasetSpec"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailResponse_DatasetPreview_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Recurso não encontrado"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorResponse"
+                }
+              }
+            },
+            "description": "Parâmetros inválidos"
+          }
+        },
+        "summary": "Prévia da tabela (até 50 linhas e o total)",
+        "tags": [
+          "Dataset v2"
+        ]
+      }
+    },
+    "/freshness": {
+      "get": {
+        "description": "Retorna o frescor consolidado das plataformas e do banco.",
+        "operationId": "get_freshness_freshness_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DetailResponse_FreshnessData_"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Frescor dos dados por plataforma",
+        "tags": [
+          "Freshness"
         ]
       }
     },
